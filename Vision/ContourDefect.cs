@@ -52,6 +52,9 @@ public static class ContourDefectFinder
         double angle = curRect.Angle - goldRect.Angle;
         while (angle > 90) angle -= 180;
         while (angle < -90) angle += 180;
+        // MinAreaRect 的角度按长边给，长边方向换了会差 90°，这里折算到 ±45° 内。
+        if (angle > 45) angle -= 90;
+        else if (angle < -45) angle += 90;
         double scale = Math.Clamp(
             Math.Sqrt(Cv2.ContourArea(curContour) / Math.Max(1.0, Cv2.ContourArea(goldContour))), 0.85, 1.15);
         var goldCenter = new Point2f((float)goldRect.Center.X, (float)goldRect.Center.Y);
@@ -103,8 +106,10 @@ public static class ContourDefectFinder
         }
 
         double minArea = Math.Max(4, p.MinArea <= 0 ? 80 : p.MinArea);
-        Collect(extra, "凸出", minArea, spots);
-        Collect(missing, "缺失", minArea, spots);
+        // 整片头部都变红通常是摆放残差，不是局部缺陷；大框直接当对齐噪声扔掉。
+        double maxArea = curMask.Width * curMask.Height * 0.02;
+        Collect(extra, "凸出", minArea, maxArea, spots);
+        Collect(missing, "缺失", minArea, maxArea, spots);
 
         var overlay = ToBgr(current);
         foreach (var s in spots)
@@ -124,7 +129,7 @@ public static class ContourDefectFinder
         return (spots, overlay, note);
     }
 
-    private static void Collect(Mat diff, string kind, double minArea, List<ContourDefectSpot> spots)
+    private static void Collect(Mat diff, string kind, double minArea, double maxArea, List<ContourDefectSpot> spots)
     {
         using var labels = new Mat();
         using var stats = new Mat();
@@ -135,7 +140,7 @@ public static class ContourDefectFinder
             int x = stats.At<int>(i, 0), y = stats.At<int>(i, 1);
             int w = stats.At<int>(i, 2), h = stats.At<int>(i, 3);
             int area = stats.At<int>(i, 4);
-            if (area < minArea || w < 1 || h < 1) continue;
+            if (area < minArea || area > maxArea || w < 1 || h < 1) continue;
             spots.Add(new ContourDefectSpot(x, y, w, h, area, kind));
         }
     }

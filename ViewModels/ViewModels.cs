@@ -4110,7 +4110,7 @@ public class FlowViewModel : ViewModelBase
                 {
                     s.TemplateFile = cdGold;
                     s.Number1 = 3;      // 轮廓容差(px)，误报多就调大
-                    s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 图 0 处、NG 图 6~7 处
+                    s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 0 处、NG（ng 文件夹）约 6 处
                     s.IndexProbe = 0;   // 零容忍
                     s.OutputVar = "contourDefect";
                     s.ParamSummary = "黄框=缺一块（缺料/缺口），红框=多一块（凸出/毛边）";
