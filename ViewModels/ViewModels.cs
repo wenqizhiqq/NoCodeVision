@@ -3929,6 +3929,30 @@ public class FlowViewModel : ViewModelBase
             return;
         }
 
+        if (key == "burr")
+        {
+            // 找毛刺：拍张照片 → 找毛刺（和正常件标准轮廓比）→ 判个数（零容忍）→ 显示结果
+            // 样张放在 SampleImages\毛刺检测：异常 3 张、正常 10 张、标准图.jpg 是正常件
+            var burrDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\异常"));
+            var burrGold = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\标准图.jpg"));
+            flow.Steps = new ObservableCollection<VisionFlowStep>
+            {
+                MkStep(1, "拍张照片", "读毛刺样张", s => { s.CaptureMode = "打开文件夹"; s.FolderPath = burrDir; }),
+                MkStep(2, "找毛刺", "和标准轮廓比", s =>
+                {
+                    s.TemplateFile = burrGold;
+                    s.Number1 = 10;     // 毛刺最小高度(px)
+                    s.AreaMin = 80;     // 最小面积(px²)
+                    s.Number2 = 5;      // 轮廓容差(px)
+                    s.IndexProbe = 0;   // 零容忍
+                    s.OutputVar = "burrCount";
+                }),
+                MkStep(3, "判个数对不对", "有毛刺就判NG", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "框"; }),
+            };
+            return;
+        }
+
         if (key != "bottle" && key != "zeroshot") return;
         var dir = Helpers.AppPaths.ResolvePath(@"Projects\瓶底线圈角度");
         var zsDir = System.IO.Path.Combine(dir, "零样本测试");
@@ -5928,7 +5952,8 @@ public class FlowViewModel : ViewModelBase
                 ("metrology", "示例：精找圆 + 精找直线", "拍张照片 → 精找圆（亚像素卡尺 + 稳健拟合，切掉一段弧也能拟合）→ 精找直线 → 显示结果（4 步，图在「精找圆找直线」工程里）"),
                 ("edge", "示例：真图找边（难例）", "拍张照片 → 精找直线（暗场里一条很淡的亮带，满屏灰尘）→ 显示结果（3 步，图在「真图找边」工程里）"),
                 ("align", "示例：对位（9张照片标定 + 5张照片转中心 + XYR 发 Modbus）", "读标准件 → 九点平移标定（给 9 张走位照片 + 模板图，自动算出 X/Y 像素当量）→ 五点旋转标定（给 5 张转角照片，自动算出旋转中心）→ 找标准 mark → 读当前件 → 找当前 mark → 对位换算（ΔX、ΔY 毫米 + ΔR 度）→ Modbus 写 ×3 → 显示结果（11 步，照片在「对位标定」工程里；PLC 地址记得改成自己的。相机有畸变的话，先用「镜头标定」拍棋盘格，再在拍照后面加一步「去畸变」）"),
-                ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）")), out var key, out var name)) return;
+                ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）"),
+                ("burr", "示例：查毛刺判 NG", "拍张照片 → 找毛刺（和标准件的轮廓比，多出来的那一小块凸起就是毛刺）→ 判个数（零容忍）→ 显示结果（4 步，样张在 SampleImages\\毛刺检测 里；标准图用正常件）")), out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "🔀" };
             ApplyFlowTemplate(flow, key);
             Flows.Add(flow);
@@ -9022,6 +9047,73 @@ public class FlowViewModel : ViewModelBase
                 using (var scDraw = Vision.ScratchFinder.Draw(scCur, scLines))
 
                     ResultImage = MatToBitmapSource(scDraw);
+
+                break;
+
+            }
+
+
+
+            case "FindBurr":
+
+            {
+                var fbCur = _sharedImage;
+
+                if (fbCur == null || fbCur.Empty()) return Fail("没有当前图");
+
+                var fbPath = Helpers.AppPaths.ResolvePath(step.TemplateFile);
+
+                if (string.IsNullOrWhiteSpace(fbPath) || !File.Exists(fbPath))
+
+                    return Fail("没选标准图：点属性页里的「📂 选标准图」，选一张正常件照片");
+
+                using var fbGold = Cv2.ImRead(fbPath, ImreadModes.Color);
+
+                if (fbGold.Empty()) return Fail("标准图读不出来：" + fbPath);
+
+                var fbParam = new Vision.BurrParam
+
+                {
+                    MinHeight = step.Number1 <= 0 ? 10 : step.Number1,
+                    MinArea = step.AreaMin <= 0 ? 80 : step.AreaMin,
+                    Tolerance = step.Number2 <= 0 ? 5 : step.Number2,
+                    Roi = ScratchRoi(step)
+                };
+
+                var (fbSpots, fbOverlay, fbNote) = Vision.BurrFinder.Find(fbCur, fbGold, fbParam);
+
+                int fbAllow = (int)Math.Max(0, step.IndexProbe);
+
+                bool fbOk = fbSpots.Count <= fbAllow;
+
+                if (fbSpots.Count > 0)
+
+                {
+                    var b0 = fbSpots[0];
+
+                    Done($"毛刺 {fbSpots.Count} 处，最高 {b0.Height:F1} 像素 @({b0.X + b0.W / 2:F0},{b0.Y + b0.H / 2:F0})", fbNote);
+
+                    GeoPut(step, new GeoResult
+
+                    {
+                        Value = fbSpots.Count, HasPoint = true, Px = b0.X + b0.W / 2, Py = b0.Y + b0.H / 2,
+                        HasBox = true, Bx = b0.X, By = b0.Y, Bw = b0.W, Bh = b0.H,
+                        Boxes = fbSpots.Take(100).Select(s => (s.X, s.Y, s.W, s.H)).ToList()
+                    });
+                }
+                else
+
+                {
+                    Done("没找到毛刺", fbNote);
+
+                    GeoPut(step, new GeoResult { Value = 0 });
+                }
+
+                if (!fbOk) _curProductOk = false;
+
+                step.StatusText = fbOk ? "合格" : $"不合格（{fbSpots.Count} 处毛刺）";
+
+                using (fbOverlay) ResultImage = MatToBitmapSource(fbOverlay);
 
                 break;
 

@@ -38,8 +38,8 @@ public sealed class OperatorDef
     public bool UsesRoi => Group is "Locate" or "Measure" or "Calc" or "Calib" or "Code"
         || StepType is "MaskRegionOp";
 
-    /// <summary>参数之前还要不要先给一张标准（OK）图：只有零样本要。</summary>
-    public bool HasGoldenBlock => StepType == "ZeroShotAnomaly";
+    /// <summary>参数之前还要不要先给一张标准（OK）图：零样本查瑕疵、找毛刺要。</summary>
+    public bool HasGoldenBlock => StepType is "ZeroShotAnomaly" or "FindBurr";
 
     /// <summary>参数之后还要不要「连接测试」这一行：Modbus 类不跑流程也能测通不通。</summary>
     public bool HasTestBlock => StepType.StartsWith("Modbus") || StepType == "TcpSend";
@@ -273,6 +273,12 @@ public static class OperatorCatalog
             N("最粗多少(px)", "AreaMax", "比这粗的不算划痕，默认 44；用来挡掉面板凹槽、倒角这类宽边"),
             N("只算弯的", "BendMin", "偏离直线超过这个比例才算划痕（0.05=5%）：标签边框、面板凹槽是笔直的线会被挡掉；填 0 就直线也算"),
             N("最多算几处", "IndexProbe", "超过几处就判不合格；填 0 就是一处都不许有")),
+        O("FindBurr", "找毛刺", "🪡", "Measure",
+            "和一张标准（OK）图比零件轮廓：比标准轮廓多出来的那一小块凸起就是毛刺（冲压披锋、切边毛边）。先拿正常件当标准图；固定机位、位置别飘最准。",
+            N("毛刺最小高度(px)", "Number1", "凸起超过多少像素才算毛刺，默认 10；误报多就加大"),
+            N("最小面积(px²)", "AreaMin", "比这小的凸起当噪点扔掉，默认 80"),
+            N("轮廓容差(px)", "Number2", "标准轮廓允许的正常偏差，默认 5；两张件形状略有出入就加大"),
+            N("允许几处", "IndexProbe", "超过几处判不合格；填 0 就是一处都不许有")),
         O("CircleFit", "圆拟合", "⭕", "Measure", "把已有的若干个点拟成一个圆，看圆心和半径合不合格。",
             T("点从哪来", "CompareSource", "选前面哪一步给的点集"),
             C("怎么贴合", "FitMethod", "", FIT)),
