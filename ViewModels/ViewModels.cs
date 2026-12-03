@@ -5331,8 +5331,32 @@ public class FlowViewModel : ViewModelBase
 
     public string NewStepFunction { get => _newStepFunction; set => SetField(ref _newStepFunction, value); }
 
-    // ===== 工具箱：右侧页面按分类（视觉/运控/通讯）选工具，➕添加 按所选工具新增步骤 =====
-    public string[] ToolCategories { get; } = { "视觉", "OpenCVVision", "运控", "通讯", "逻辑", "更多" };
+    // ===== 工具箱：➕添加 菜单先选分类、再选算子；分类按「干活的顺序」排，名字都用大白话 =====
+    /// <summary>分类表：标题 → 目录分组 + 补进来的老算子名 + 不要放这里的算子名。</summary>
+    public static readonly (string Title, string Group, string[] Extra, string[] Exclude)[] ToolPalette =
+    {
+        ("拍照看图", "", new[] { "拍张照片" }, Array.Empty<string>()),
+        ("调图处理", "Color", Array.Empty<string>(), Array.Empty<string>()),
+        ("找位置", "Locate", Array.Empty<string>(), Array.Empty<string>()),
+        ("量尺寸", "Measure", new[] { "量尺寸" },
+            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "数块数", "按形状筛块" }),
+        ("查瑕疵", "Measure",
+            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "数块数", "按形状筛块" },
+            new[] { "把点拟合成圆", "把点拟合成直线", "明暗分布（直方图）", "看明暗", "精确找直线", "量间距", "量尺寸" }),
+        ("读码识字", "Code", Array.Empty<string>(), Array.Empty<string>()),
+        ("算数值", "Calc", Array.Empty<string>(), Array.Empty<string>()),
+        ("校准换算", "Calib", Array.Empty<string>(), Array.Empty<string>()),
+        ("让机器动", "Motion", new[] { "动轴", "开关电", "伸缩气缸" }, Array.Empty<string>()),
+        ("和PLC通讯", "Comm", new[] { "发数据" }, Array.Empty<string>()),
+        ("出结果", "Output", Array.Empty<string>(), Array.Empty<string>()),
+        ("存图存数据", "Save", Array.Empty<string>(), Array.Empty<string>()),
+        ("判断和跳转", "", new[] { "如果…就跳到", "判断条件跳", "跳到这里", "按值分几路", "判数值", "中断流程", "打包成一组" }, Array.Empty<string>()),
+        ("计时和等待", "", new[] { "计数器", "计时开始", "计时结束", "看有没有超时", "等条件", "等一会" }, Array.Empty<string>()),
+        ("变量和算式", "", new[] { "读变量", "写变量", "清变量", "数组", "收集一群点", "算式计算" }, Array.Empty<string>()),
+        ("进阶图像处理", "OpenCVVision", Array.Empty<string>(), Array.Empty<string>()),
+    };
+
+    public System.Collections.Generic.IEnumerable<string> ToolCategories => ToolPalette.Select(t => t.Title);
 
     /// <summary>「➕ 添加」按钮上的两级菜单：一级 = 分类，二级 = 算子，点算子直接加进步骤。</summary>
     public System.Collections.Generic.List<ToolGroup> ToolGroups { get; } = new();
@@ -5349,7 +5373,7 @@ public class FlowViewModel : ViewModelBase
 
     public ObservableCollection<string> ToolOptions { get; } = new();
 
-    private string _selectedToolCategory = "视觉";
+    private string _selectedToolCategory = "拍照看图";
 
     public string SelectedToolCategory
     {
@@ -5613,44 +5637,37 @@ public class FlowViewModel : ViewModelBase
     private void RebuildToolOptions()
     {
         ToolOptions.Clear();
-        var options = _selectedToolCategory switch
-        {
-            "运控" => new[] { "动轴", "开关电", "伸缩气缸", "等一会" },
-            "通讯" => new[] { "TCP 发送" }
-                .Concat(OperatorCatalog.All.Where(o => o.Group == "Comm" && o.Name != "TCP 发送").Select(o => o.Name))
-                .Concat(new[] { "发数据" }).ToArray(),
-            "OpenCVVision" => OperatorCatalog.All.Where(o => o.Group == "OpenCVVision").Select(o => o.Name).ToArray(),
-            "逻辑" => OperatorCatalog.All.Where(o => o.Group == "Logic").Select(o => o.Name).ToArray(),
-
-            "更多" => OperatorCatalog.All.Where(o => o.Group != "OpenCVVision" && o.Group != "Logic").Select(o => o.Name).ToArray(),
-            _ => new[] { "拍张照片", "图里找图案", "挑瑕疵", "量尺寸" },
-        };
-        foreach (var t in options) ToolOptions.Add(t);
-
-        // 两级菜单：一次把各分类的算子全列出来（空分类不显示）
         ToolGroups.Clear();
-        foreach (var cat in ToolCategories)
+
+        // 按分类表建菜单：每个分类一个组，算子名直接用目录里的名字
+        foreach (var (title, group, extra, exclude) in ToolPalette)
         {
-            var tools = cat switch
-            {
-                "运控" => new[] { "动轴", "开关电", "伸缩气缸", "等一会" },
-                "通讯" => new[] { "TCP 发送" }
-                    .Concat(OperatorCatalog.All.Where(o => o.Group == "Comm" && o.Name != "TCP 发送").Select(o => o.Name))
-                    .Concat(new[] { "发数据" }).ToArray(),
-                "OpenCVVision" => OperatorCatalog.All.Where(o => o.Group == "OpenCVVision").Select(o => o.Name).ToArray(),
-                "逻辑" => OperatorCatalog.All.Where(o => o.Group == "Logic").Select(o => o.Name).ToArray(),
-                "更多" => OperatorCatalog.All.Where(o => o.Group != "OpenCVVision" && o.Group != "Logic").Select(o => o.Name).ToArray(),
-                _ => new[] { "拍张照片", "图里找图案", "挑瑕疵", "量尺寸" },
-            };
-            if (tools.Length == 0) continue;
+            var names = OperatorCatalog.All
+                .Where(o => o.Group == group && !exclude.Contains(o.Name))
+                .Select(o => o.Name)
+                .Concat(extra)
+                .Distinct()
+                .OrderBy(n => n, StringComparer.CurrentCulture)
+                .ToList();
+            if (names.Count == 0) continue;
+
             ToolGroups.Add(new ToolGroup
             {
-                Name = cat,
-                Tools = tools.OrderBy(t => t)
-                             .Select(t => new ToolItem { Name = t, Icon = ToolToIconType(t).Icon, Desc = ToolDesc(t) })
-                             .ToList()
+                Name = title,
+                Tools = names
+                    .Select(n => new ToolItem { Name = n, Icon = ToolToIconType(n).Icon, Desc = ToolDesc(n) })
+                    .ToList()
             });
         }
+
+        // 当前停在哪个分类，就把它的算子灌进下拉框
+        var current = ToolGroups.FirstOrDefault(g => g.Name == SelectedToolCategory) ?? ToolGroups.FirstOrDefault();
+        if (current != null)
+        {
+            SelectedToolGroup = current;
+            foreach (var t in current.Tools) ToolOptions.Add(t.Name);
+        }
+
         if (!ToolOptions.Contains(SelectedTool))
             SelectedTool = ToolOptions.FirstOrDefault() ?? "";
     }
@@ -6088,7 +6105,7 @@ public class FlowViewModel : ViewModelBase
 
 
 
-            RebuildToolOptions(); // 初始化工具箱（视觉分类）
+            RebuildToolOptions(); // 初始化工具箱（默认停在「拍照看图」）
 
             ProjectViewModel.Instance?.LoadCurrentProject();
 
