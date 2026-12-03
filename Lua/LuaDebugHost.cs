@@ -36,12 +36,13 @@ public sealed class LuaDebugHost : IDisposable
     private readonly Action<int> _onCurrentLine;
     private readonly Action<double> _onElapsed;
 
-    /// <summary>本次运行到现在的累计毫秒（扣掉暂停等待时间）；界面收尾记账要用。</summary>
-    public double ElapsedMs => Math.Max(0, EffectiveMs());
+    /// <summary>本次运行的最终有效毫秒（暂停已扣除）；界面收尾记账用。</summary>
+    public double ElapsedMs => _finalElapsedMs;
     private readonly Action<bool, bool> _onRunState; // running, paused
     private readonly Stopwatch _sw = new();
-    private double _pausedMs;       // 累计暂停时长
+    private double _pausedMs;       // 累计暂停时长（只在后台线程读写）
     private double _pauseStartMs;   // 本次暂停开始时的停表读数，0 表示未在暂停
+    private double _finalElapsedMs; // 后台线程算好、界面直接取，避免跨线程读到旧值
 
     private double EffectiveMs()
     {
@@ -93,7 +94,7 @@ public sealed class LuaDebugHost : IDisposable
         _pauseRequested = false;
         _gate.Set();
         _running = true;
-        _pausedMs = 0; _pauseStartMs = 0;
+        _pausedMs = 0; _pauseStartMs = 0; _finalElapsedMs = 0;
         _sw.Restart();
         _uiCtx?.Post(_ => _onRunState(true, stepMode), null);
         ThreadPool.QueueUserWorkItem(_ => Execute(script));
@@ -163,7 +164,8 @@ public sealed class LuaDebugHost : IDisposable
             string wrapped = prefix + script;
 
             _lua.DoString(wrapped);
-            SafePost(() => _onOutput("[完成] 脚本执行结束，耗时 " + (long)ElapsedMs + " ms"));
+            _finalElapsedMs = Math.Max(0, EffectiveMs());
+            SafePost(() => _onOutput("[完成] 脚本执行结束，耗时 " + (long)_finalElapsedMs + " ms"));
         }
         catch (Exception ex)
         {
@@ -175,6 +177,7 @@ public sealed class LuaDebugHost : IDisposable
             _lua?.Dispose();
             _lua = null;
             _running = false;
+            _finalElapsedMs = Math.Max(0, EffectiveMs());
             _sw.Stop();
             SafePost(() =>
             {
@@ -265,10 +268,13 @@ plc = {
         // Preamble / hook 安装行不是用户代码：跳过暂停与高亮，避免断点/单步误命中前导代码
         if (line < 1) return;
 
+        // 在后台线程就把有效耗时算好；若把 EffectiveMs() 放进 SafePost 的 lambda，
+        // WPF 的 UI 线程执行时可能还没看到本轮暂停累计值，导致把暂停时间算进相邻行耗时。
+        double nowMs = EffectiveMs();
         SafePost(() =>
         {
             _onCurrentLine(line);
-            _onElapsed(EffectiveMs());
+            _onElapsed(nowMs);
         });
 
         if (_abort)

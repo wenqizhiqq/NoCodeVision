@@ -4093,6 +4093,42 @@ public class FlowViewModel : ViewModelBase
             return;
         }
 
+        if (key == "contour")
+        {
+            // 外轮廓缺失/凸出：拍图 → 查外轮廓缺凸（和标准 OK 件比最外圈）→ 判数值 → 显示结果
+            // 样张在 SampleImages\外轮廓检测：标准图.jpg（OK）、正常 2 张、异常 2 张
+            var cdDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\外轮廓检测\异常"));
+            var cdGold = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\外轮廓检测\标准图.jpg"));
+            flow.Steps = new ObservableCollection<VisionFlowStep>
+            {
+                MkStep(1, "拍张照片", "读样张图片", s =>
+                {
+                    s.CaptureMode = "打开文件夹"; s.FolderPath = cdDir;
+                    s.ParamSummary = "读「外轮廓检测\\异常」里的样张；换自己的图就改文件夹";
+                }),
+                MkStep(2, "查外轮廓缺凸", "和标准 OK 件比外轮廓", s =>
+                {
+                    s.TemplateFile = cdGold;
+                    s.Number1 = 3;      // 轮廓容差(px)，误报多就调大
+                    s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 图 0 处、NG 图 6~7 处
+                    s.IndexProbe = 0;   // 零容忍
+                    s.OutputVar = "contourDefect";
+                    s.ParamSummary = "黄框=缺一块（缺料/缺口），红框=多一块（凸出/毛边）";
+                }),
+                MkStep(3, "判数值", "有缺/凸就判 NG", s =>
+                {
+                    s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0;
+                    s.ParamSummary = "异常数量 ≤ 0 才合格（零容忍）";
+                }),
+                MkStep(4, "显示结果", "画到图上", s =>
+                {
+                    s.CompareSource = "第2步"; s.MeasureType = "框";
+                    s.ParamSummary = "红框=EXTRA 凸出，黄框=LOSS 缺失，只看最外圈轮廓";
+                }),
+            };
+            return;
+        }
+
         if (key != "bottle" && key != "zeroshot") return;
         var dir = Helpers.AppPaths.ResolvePath(@"Projects\瓶底线圈角度");
         var zsDir = System.IO.Path.Combine(dir, "零样本测试");
@@ -5329,9 +5365,9 @@ public class FlowViewModel : ViewModelBase
         ("调图处理", "Color", Array.Empty<string>(), Array.Empty<string>()),
         ("找位置", "Locate", Array.Empty<string>(), Array.Empty<string>()),
         ("量尺寸", "Measure", new[] { "量尺寸" },
-            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "数块数", "按形状筛块" }),
+            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "查外轮廓缺凸", "数块数", "按形状筛块" }),
         ("查瑕疵", "Measure",
-            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "数块数", "按形状筛块" },
+            new[] { "零样本（不用给样子）", "一样本查瑕疵", "找划痕", "找毛刺", "查外轮廓缺凸", "数块数", "按形状筛块" },
             new[] { "把点拟合成圆", "把点拟合成直线", "明暗分布（直方图）", "看明暗", "精确找直线", "量间距", "量尺寸" }),
         ("读码识字", "Code", Array.Empty<string>(), Array.Empty<string>()),
         ("算数值", "Calc", Array.Empty<string>(), Array.Empty<string>()),
@@ -6186,7 +6222,8 @@ public class FlowViewModel : ViewModelBase
                 ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）"),
                 ("board", "示例：标定板怎么用（量格子算毫米）", "拍张照片（读标定板图）→ 量间距（顺着格子往下数边，看一格是多少像素）→ 手动校准（格子实际毫米数 ÷ 像素间距，填进 X/Y 比例）→ 说句话（再提示一遍算法）（4 步，样张在 SampleImages\\标定板 里，一格约 21 像素、按 10mm 算；换成自己拍的板子，改第 2 步的框、第 3 步的比例）"),
                 ("measure", "示例：量孔径判合格", "拍张照片（读零件图）→ 精确找圆（量中间圆孔，给出圆心和半径）→ 判数值（半径在 88~92 之间算合格，按你的图纸公差改）→ 显示结果（4 步，样张在 SampleImages\\量尺寸 里，孔半径 90.07 像素；想看不合格的样子，把第 1 步的图换成「不良\\零件_孔大.png」）"),
-                ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）")), out var key, out var name)) return;
+                ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）"),
+                ("contour", "示例：外轮廓缺失/凸出检测", "拍张照片 → 查外轮廓缺凸（和标准 OK 件比最外圈，黄框=缺料、红框=凸出）→ 判数值（零容忍）→ 显示结果（4 步，样张在 SampleImages\\外轮廓检测 里，不用训练、只看外形）")), out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "🔀" };
             ApplyFlowTemplate(flow, key);
             Flows.Add(flow);
@@ -9847,6 +9884,82 @@ public class FlowViewModel : ViewModelBase
             }
 
 
+
+            case "ContourDefect":
+
+            {
+
+                var cdCur = _sharedImage;
+
+                if (cdCur == null || cdCur.Empty()) return Fail("没有当前图");
+
+                var cdPath = Helpers.AppPaths.ResolvePath(step.TemplateFile);
+
+                if (string.IsNullOrWhiteSpace(cdPath) || !File.Exists(cdPath)) return Fail("没选标准图：点属性页里的「📂 选标准图」");
+
+                using var cdGold = Cv2.ImRead(cdPath, ImreadModes.Color);
+
+                if (cdGold.Empty()) return Fail("标准图读不出来：" + cdPath);
+
+                var cdParam = new ContourDefectParam
+
+                {
+
+                    MinArea = step.AreaMin <= 0 ? 80 : step.AreaMin,
+
+                    Tolerance = step.Number1 <= 0 ? 3 : step.Number1,
+
+                };
+
+                var (cdSpots, cdDraw, cdNote) = ContourDefectFinder.Find(cdCur, cdGold, cdParam);
+
+                using (cdDraw) ResultImage = MatToBitmapSource(cdDraw);
+
+                int cdAllow = (int)Math.Max(0, step.IndexProbe);
+
+                bool cdOk = cdSpots.Count <= cdAllow;
+
+                if (cdSpots.Count > 0)
+
+                {
+
+                    var d0 = cdSpots[0];
+
+                    Done($"外轮廓异常 {cdSpots.Count} 处，第一处 {d0.Kind} {d0.Area:F0}px² @({d0.X + d0.W / 2:F0},{d0.Y + d0.H / 2:F0})", cdNote);
+
+                    GeoPut(step, new GeoResult
+
+                    {
+
+                        Value = cdSpots.Count, HasPoint = true,
+
+                        Px = d0.X + d0.W / 2.0, Py = d0.Y + d0.H / 2.0,
+
+                        HasBox = true, Bx = d0.X, By = d0.Y, Bw = d0.W, Bh = d0.H,
+
+                        Boxes = cdSpots.Take(100).Select(s => (s.X, s.Y, s.W, s.H)).ToList()
+
+                    });
+
+                }
+
+                else
+
+                {
+
+                    Done("外轮廓正常", cdNote);
+
+                    GeoPut(step, new GeoResult { Value = 0 });
+
+                }
+
+                if (!cdOk) _curProductOk = false;
+
+                step.StatusText = cdOk ? "合格" : $"不合格（{cdSpots.Count} 处）";
+
+                break;
+
+            }
 
             case "CircleFit":
 

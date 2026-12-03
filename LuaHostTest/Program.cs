@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using NoCodeVision.Scripting;
@@ -169,6 +170,28 @@ class Program
             Console.WriteLine($"  {api} -> {(ok ? "PASS" : "FAIL")}");
             if (!ok) fails++;
         }
+
+        // ---------- 测试6：单步暂停的时间不能算进行耗时 ----------
+        Console.WriteLine("\n== 测试6：单步暂停不计入行耗时 ==");
+        var elapsedLog = new List<double>();
+        bool done2 = false, paused2 = false;
+        var h2 = new LuaDebugHost(null, _ => { }, _ => { }, _ => { }, _ => { },
+            ms => { lock (elapsedLog) elapsedLog.Add(ms); },
+            (running, paused) => { if (paused) paused2 = true; if (!running) done2 = true; });
+        const string stepScript = "local a = 1\nprint(a)\nlocal b = 2\nprint(b)\n";
+        h2.Run(stepScript, true);
+        int guard = 0;
+        while (!paused2 && guard++ < 100) Thread.Sleep(20);
+        Thread.Sleep(400);   // 模拟人停下来看了 400ms
+        for (int i = 0; i < 30 && !done2; i++) { h2.Step(stepScript); Thread.Sleep(30); }
+        int waited = 0;
+        while (!done2 && waited++ < 200) Thread.Sleep(20);
+        double[] deltas;
+        lock (elapsedLog) deltas = elapsedLog.Skip(1).Select((v, i) => v - elapsedLog[i]).ToArray();
+        bool timingOk = deltas.Length > 0 && deltas.All(d => d >= 0 && d < 100);
+        string maxMs = deltas.Length > 0 ? deltas.Max().ToString("F1") : "0";
+        Console.WriteLine($"  暂停 400ms 后相邻行耗时差最大 {maxMs} ms -> {(timingOk ? "PASS" : "FAIL")}");
+        if (!timingOk) fails++;
 
         Console.WriteLine($"\n========== 结果: {(fails == 0 ? "全部通过 ✅" : fails + " 项失败 ❌")} ==========");
         return fails == 0 ? 0 : 1;
