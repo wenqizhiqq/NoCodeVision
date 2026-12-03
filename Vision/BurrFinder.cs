@@ -262,10 +262,13 @@ public static class BurrFinder
 
             if (spots.Count > 0)
             {
-                var s0 = spots[0];
-                Cv2.PutText(draw, "H" + s0.Height.ToString("F1"),
-                    new Point(Math.Max(0, (int)Math.Round(s0.X)), Math.Max(16, (int)Math.Round(s0.Y) - 6)),
-                    HersheyFonts.HersheyPlain, 1.0, red, Math.Max(1, th - 1), LineTypes.AntiAlias);
+                for (int i = 0; i < spots.Count && i < 10; i++)
+                {
+                    var s = spots[i];
+                    Cv2.PutText(draw, $"BURR H{s.Height:F1}px",
+                        new Point(Math.Max(0, (int)Math.Round(s.X)), Math.Max(18, (int)Math.Round(s.Y) - 8)),
+                        HersheyFonts.HersheyPlain, 1.1, red, Math.Max(1, th - 1), LineTypes.AntiAlias);
+                }
             }
             draw.CopyTo(outMat);
         }
@@ -275,6 +278,305 @@ public static class BurrFinder
             : "零件外轮廓附近没找到超过阈值的毛刺";
         return (spots, outMat, note);
     }
+
+    /// <summary>
+    /// ROI 内对齐后直接比对：current 是「画ROI(跟随定位)」校正出来的小图，golden 是同区域的标准小图。
+    /// 两张图已经同尺度、同朝向，只需再搜一点点平移/缩放/旋转消掉定位残差；
+    /// 当前件比标准多出来的那一小块就是毛刺。结果画在原图 source 上：
+    /// 红色不规则轮廓 + 毛刺上方文字 + 右上角放大窗（毛刺只有几个像素，不放大看不清）。
+    /// </summary>
+    public static (List<BurrSpot> spots, Mat overlay, string note) FindAligned(
+        Mat source, Mat current, Mat golden, BurrParam p, Mat patchToSource)
+    {
+        var spots = new List<BurrSpot>();
+        if (source == null || source.Empty())
+            return (spots, new Mat(), "没有原图");
+        if (current == null || current.Empty() || golden == null || golden.Empty()
+            || patchToSource == null || patchToSource.Empty())
+            return (spots, ToBgr(source), "没有 ROI 小图或标准小图");
+
+        using var curGray = ToGray(current);
+        using var goldGray0 = ToGray(golden);
+        using var goldGray = new Mat();
+        if (goldGray0.Size() != curGray.Size())
+            Cv2.Resize(goldGray0, goldGray, curGray.Size(), 0, 0, InterpolationFlags.Area);
+        else
+            goldGray0.CopyTo(goldGray);
+
+        if (!PartMaskSmall(curGray, out var curMask))
+            return (spots, ToBgr(source), "ROI 里没看到工件边缘（框大一点或换个位置）");
+        if (!PartMaskSmall(goldGray, out var goldMask))
+            return (spots, ToBgr(source), "标准小图里没看到工件边缘");
+
+        // 定位残差：模板匹配在小图上还会差十几像素，先粗搜平移/缩放/旋转，
+        // 再在最优附近细搜，取和标准轮廓 XOR 最小的摆放（对齐后误差只剩形状差异）。
+        var bestT = new Mat(2, 3, MatType.CV_64FC1, Scalar.All(0));
+        bestT.Set(0, 0, 1.0);
+        bestT.Set(1, 1, 1.0);
+        long bestScore = long.MaxValue;
+        double bAng = 0, bSc = 1, bDx = 0, bDy = 0;
+        var center = new Point2f(curGray.Width / 2f, curGray.Height / 2f);
+
+        void TryPose(double ang, double sc, double dx, double dy)
+        {
+            using var t = Cv2.GetRotationMatrix2D(center, ang, sc);
+            t.At<double>(0, 2) += dx;
+            t.At<double>(1, 2) += dy;
+            using var cand = new Mat();
+            Cv2.WarpAffine(goldMask, cand, t, curGray.Size(),
+                InterpolationFlags.Nearest, BorderTypes.Constant, Scalar.All(0));
+            using var xr = new Mat();
+            Cv2.BitwiseXor(curMask, cand, xr);
+            long v = Cv2.CountNonZero(xr);
+            if (v < bestScore)
+            {
+                bestScore = v;
+                bAng = ang; bSc = sc; bDx = dx; bDy = dy;
+                t.CopyTo(bestT);
+            }
+        }
+
+        foreach (double ang in new[] { -10.0, -6.0, -3.0, 0.0, 3.0, 6.0, 10.0 })
+        foreach (double sc in new[] { 0.95, 1.0, 1.05 })
+        foreach (double dx in new[] { -30.0, -18.0, -6.0, 6.0, 18.0, 30.0 })
+        foreach (double dy in new[] { -30.0, -18.0, -6.0, 6.0, 18.0, 30.0 })
+            TryPose(ang, sc, dx, dy);
+
+        for (double ang = bAng - 3; ang <= bAng + 3; ang += 1)
+        for (double sc = bSc - 0.05; sc <= bSc + 0.05; sc += 0.025)
+        for (double dx = bDx - 5; dx <= bDx + 5; dx += 2.5)
+        for (double dy = bDy - 5; dy <= bDy + 5; dy += 2.5)
+            TryPose(ang, sc, dx, dy);
+
+        using var alignedGold = new Mat();
+        Cv2.WarpAffine(goldMask, alignedGold, bestT, curGray.Size(),
+            InterpolationFlags.Nearest, BorderTypes.Constant, Scalar.All(0));
+
+        // 逐行/逐列量轮廓：当前件比标准「多鼓出来」的那一段就是毛刺。
+        // 只量凸台右边那条竖直边（工件整体平移几个像素不会误报）：
+        // 轮廓由逐行的真实边界点连成折线，所以画出来是不规则形状。
+        var patchOutlines = new List<(Point[] pts, double cx, double cy)>();
+        var patchSpots = new List<(double X, double Y, double W, double H, double Height, double Area)>();
+        int pw = curGray.Width, ph = curGray.Height;
+        int tol = Math.Max(1, (int)Math.Round(Math.Clamp(p.Tolerance, 0, 10)));
+
+        var curMaxX = Enumerable.Repeat(-1, ph).ToArray();
+        var goldMaxX = Enumerable.Repeat(-1, ph).ToArray();
+
+        for (int y = 0; y < ph; y++)
+        {
+            for (int x = 0; x < pw; x++)
+            {
+                if (curMask.At<byte>(y, x) != 0) curMaxX[y] = x;
+                if (alignedGold.At<byte>(y, x) != 0) goldMaxX[y] = x;
+            }
+        }
+
+        // 只看标准小图里「最右边那条竖直边」（凸台的右边）：
+        // 标准件上这条边基本是直的，当前件某几行多鼓出去（或凹进去）超过容差，就是毛刺/缺口。
+        int maxGx = goldMaxX.Max();
+        int bandStart = -1, bandEnd = -1, bestLen = 0, runStart = -1;
+        for (int y = 0; y <= ph; y++)
+        {
+            bool inBand = y < ph && goldMaxX[y] >= 0 && goldMaxX[y] >= maxGx - 2;
+            if (inBand)
+            {
+                if (runStart < 0) runStart = y;
+            }
+            else if (runStart >= 0)
+            {
+                if (y - runStart > bestLen) { bestLen = y - runStart; bandStart = runStart; bandEnd = y; }
+                runStart = -1;
+            }
+        }
+        if (bandStart >= 0 && bandEnd - bandStart >= 6)
+        {
+            // 整体左右偏移（定位残差）：取这一段差值的中间值
+            var diffs = new List<int>();
+            for (int y = bandStart; y < bandEnd; y++)
+                if (curMaxX[y] >= 0 && goldMaxX[y] >= 0) diffs.Add(curMaxX[y] - goldMaxX[y]);
+            diffs.Sort();
+            int shift = diffs.Count > 0 ? diffs[diffs.Count / 2] : 0;
+
+            // mode 0 = 鼓出去（毛刺） 1 = 凹进去（缺口）
+            // 只认 1~12 像素的局部变化：差得太多的是凸台整体错开/边缘没对上，不是毛刺。
+            const int maxBurr = 12;
+            for (int mode = 0; mode < 2; mode++)
+            {
+                int start = -1, bestD = 0;
+                var edge = new List<Point>();
+                for (int y = bandStart; y <= bandEnd; y++)
+                {
+                    int d = (y < bandEnd && curMaxX[y] >= 0 && goldMaxX[y] >= 0)
+                        ? curMaxX[y] - goldMaxX[y] - shift : 0;
+                    bool hit = mode == 0 ? (d > tol && d <= maxBurr) : (d < -tol && d >= -maxBurr);
+                    if (hit)
+                    {
+                        if (start < 0) { start = y; bestD = 0; edge = new List<Point>(); }
+                        bestD = Math.Max(bestD, Math.Abs(d));
+                        edge.Add(new Point(curMaxX[y], y));
+                    }
+                    else if (start >= 0)
+                    {
+                        int len = y - start;
+                        if (len >= 2 && len <= 16 && bestD >= p.MinHeight && bestD * len >= p.MinArea)
+                        {
+                            int gx = goldMaxX[start] + shift;
+                            var poly = new List<Point> { new(gx, start) };
+                            poly.AddRange(edge);
+                            poly.Add(new Point(goldMaxX[y - 1] + shift, y - 1));
+                            int x0 = edge.Min(q => q.X), x1 = edge.Max(q => q.X);
+                            patchOutlines.Add((poly.ToArray(), (x0 + x1) / 2.0, (start + y - 1) / 2.0));
+                            patchSpots.Add((x0, start, Math.Max(1, x1 - x0), len, bestD, bestD * len));
+                        }
+                        start = -1;
+                    }
+                }
+            }
+        }
+
+        // 小图坐标 → 原图坐标；毛刺框和轮廓都给原图坐标，后面的「显示结果」也能直接画
+        var draw = ToBgr(source);
+        var red = new Scalar(48, 59, 255);
+        var green = new Scalar(60, 180, 60);
+        int th = Math.Max(2, (int)Math.Round(Math.Min(draw.Width, draw.Height) / 480.0));
+
+        var mappedOutlines = new List<Point[]>();
+        foreach (var (pts, _, _) in patchOutlines)
+        {
+            var mp = new Point[pts.Length];
+            for (int j = 0; j < pts.Length; j++)
+            {
+                var q = MapPt(patchToSource, pts[j].X, pts[j].Y);
+                mp[j] = new Point(
+                    Math.Clamp((int)Math.Round(q.X), 0, draw.Width - 1),
+                    Math.Clamp((int)Math.Round(q.Y), 0, draw.Height - 1));
+            }
+            mappedOutlines.Add(mp);
+        }
+
+        var resultSpots = new List<BurrSpot>();
+        foreach (var (x, y, w, h, height, area) in patchSpots)
+        {
+            var c0 = MapPt(patchToSource, x, y);
+            var c1 = MapPt(patchToSource, x + w, y + h);
+            double bx0 = Math.Min(c0.X, c1.X), by0 = Math.Min(c0.Y, c1.Y);
+            double bx1 = Math.Max(c0.X, c1.X), by1 = Math.Max(c0.Y, c1.Y);
+            resultSpots.Add(new BurrSpot(bx0, by0, Math.Max(1, bx1 - bx0), Math.Max(1, by1 - by0),
+                height, area));
+        }
+        resultSpots.Sort((a, b) => b.Height.CompareTo(a.Height));
+
+        // 检测范围（ROI 四角）画绿框
+        var roiQuad = new[]
+        {
+            MapPt(patchToSource, 0, 0),
+            MapPt(patchToSource, curGray.Width, 0),
+            MapPt(patchToSource, curGray.Width, curGray.Height),
+            MapPt(patchToSource, 0, curGray.Height),
+        };
+        Cv2.Polylines(draw, new[]
+        {
+            roiQuad.Select(q => new Point(
+                Math.Clamp((int)Math.Round(q.X), 0, draw.Width - 1),
+                Math.Clamp((int)Math.Round(q.Y), 0, draw.Height - 1))).ToArray()
+        }, true, green, Math.Max(1, th - 1), LineTypes.AntiAlias);
+
+        // 毛刺：不规则红色轮廓
+        foreach (var o in mappedOutlines)
+            Cv2.Polylines(draw, new[] { o }, true, red, th, LineTypes.AntiAlias);
+
+        // 毛刺上方写文字
+        foreach (var s in resultSpots)
+        {
+            int tx = Math.Max(0, (int)Math.Round(s.X));
+            int ty = (int)Math.Round(s.Y) - 6;
+            if (ty < 16) ty = (int)Math.Round(s.Y + s.H) + 16;
+            Cv2.PutText(draw, $"BURR H{s.Height:F1}px", new Point(tx, ty),
+                HersheyFonts.HersheyPlain, 0.7, red, Math.Max(1, th - 1), LineTypes.AntiAlias);
+        }
+
+        // 右上角放大窗：毛刺只有几个像素，放大 4~6 倍才看得清
+        int inset = Math.Clamp(draw.Width / 4, 140, 220);
+        for (int i = 0; i < resultSpots.Count && i < 3; i++)
+        {
+            var s = resultSpots[i];
+            double ccx = s.X + s.W / 2, ccy = s.Y + s.H / 2;
+            int half = 30;
+            int rx = (int)Math.Round(ccx) - half;
+            int ry = (int)Math.Round(ccy) - half;
+            int rw2 = half * 2, rh2 = half * 2;
+            if (rx < 0) { rw2 += rx; rx = 0; }
+            if (ry < 0) { rh2 += ry; ry = 0; }
+            if (rx + rw2 > draw.Width) rw2 = draw.Width - rx;
+            if (ry + rh2 > draw.Height) rh2 = draw.Height - ry;
+            if (rw2 < 8 || rh2 < 8) continue;
+
+            using var crop = new Mat(draw, new Rect(rx, ry, rw2, rh2));
+            using var mag = new Mat();
+            Cv2.Resize(crop, mag, new Size(inset, inset), 0, 0, InterpolationFlags.Nearest);
+
+            double kx = (double)inset / rw2, ky = (double)inset / rh2;
+            foreach (var o in mappedOutlines)
+            {
+                var mp = o.Select(p => new Point(
+                    Math.Clamp((int)Math.Round((p.X - rx) * kx), 0, inset - 1),
+                    Math.Clamp((int)Math.Round((p.Y - ry) * ky), 0, inset - 1))).ToArray();
+                Cv2.Polylines(mag, new[] { mp }, true, red, 2, LineTypes.AntiAlias);
+            }
+
+            int ix = draw.Width - inset - 12;
+            int iy = 12 + i * (inset + 30);
+            using var roi = new Mat(draw, new Rect(ix, iy, inset, inset));
+            mag.CopyTo(roi);
+            Cv2.Rectangle(draw, new Rect(ix - 1, iy - 1, inset + 2, inset + 2), green, 1);
+            Cv2.PutText(draw, $"BURR H{s.Height:F1}px", new Point(ix, Math.Max(11, iy - 5)),
+                HersheyFonts.HersheyPlain, 0.7, red, 1, LineTypes.AntiAlias);
+        }
+
+        string note = resultSpots.Count > 0
+            ? $"ROI 内和标准小图比：找到 {resultSpots.Count} 处，最高 {resultSpots[0].Height:F1}px"
+            : "ROI 内和标准小图一致，没找到毛刺";
+        return (resultSpots, draw, note);
+    }
+
+    /// <summary>小 ROI 里找工件实心 mask（Canny 找边 → 闭运算 → 填最大轮廓）。</summary>
+    private static bool PartMaskSmall(Mat gray, out Mat mask)
+    {
+        mask = new Mat();
+        using var blur = new Mat();
+        Cv2.GaussianBlur(gray, blur, new Size(3, 3), 0);
+
+        using var edges = new Mat();
+        Cv2.Canny(blur, edges, 40, 120);
+
+        using var k2 = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(2, 2));
+        Cv2.Dilate(edges, edges, k2, iterations: 1);
+        using var k5 = Cv2.GetStructuringElement(MorphShapes.Rect, new Size(5, 5));
+        Cv2.MorphologyEx(edges, edges, MorphTypes.Close, k5);
+
+        Cv2.FindContours(edges, out var contours, out _,
+            RetrievalModes.External, ContourApproximationModes.ApproxNone);
+        Point[]? bestC = null;
+        double bestA = 0;
+        foreach (var c in contours)
+        {
+            if (c.Length < 5) continue;
+            double a = Cv2.ContourArea(c);
+            if (a > bestA) { bestA = a; bestC = c; }
+        }
+        if (bestC == null || bestA < 40) return false;
+
+        mask = Mat.Zeros(gray.Size(), MatType.CV_8UC1);
+        Cv2.DrawContours(mask, new[] { bestC }, -1, Scalar.All(255), -1);
+        return true;
+    }
+
+    /// <summary>2x3 仿射变换一个点。</summary>
+    private static Point2f MapPt(Mat m, double x, double y)
+        => new(
+            (float)(m.At<double>(0, 0) * x + m.At<double>(0, 1) * y + m.At<double>(0, 2)),
+            (float)(m.At<double>(1, 0) * x + m.At<double>(1, 1) * y + m.At<double>(1, 2)));
 
     /// <summary>把零件轮廓归一化到 512 画布（按面积缩放、按中心摆正），输出 mask 和「原图→画布」变换。</summary>
     private static bool NormalizePart(Mat gray, out Mat canonMask, out Mat m, out double scale)

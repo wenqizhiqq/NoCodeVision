@@ -3931,24 +3931,41 @@ public class FlowViewModel : ViewModelBase
 
         if (key == "burr")
         {
-            // 找毛刺：拍张照片 → 找毛刺（和正常件标准轮廓比）→ 判个数（零容忍）→ 显示结果
-            // 样张放在 SampleImages\毛刺检测：异常 3 张、正常 10 张、标准图.jpg 是正常件
+            // 查毛刺：拍图 → 图里找图案（定位，位置/角度变了也能找到）→ 画ROI跟着定位 → 找毛刺 → 判个数 → 显示结果
+            // 样张在 SampleImages\毛刺检测：异常 3、正常 10、标准图.jpg（正常件）、模板图.jpg（定位用）
             var burrDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\异常"));
-            var burrGold = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\标准图.jpg"));
+            var burrGold = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\标准毛刺区.jpg"));
+            var burrTpl = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\模板图.jpg"));
             flow.Steps = new ObservableCollection<VisionFlowStep>
             {
                 MkStep(1, "拍张照片", "读毛刺样张", s => { s.CaptureMode = "打开文件夹"; s.FolderPath = burrDir; }),
-                MkStep(2, "找毛刺", "和标准轮廓比", s =>
+                MkStep(2, "图里找图案", "定位工件", s =>
                 {
-                    s.TemplateFile = burrGold;
-                    s.Number1 = 10;     // 毛刺最小高度(px)
-                    s.AreaMin = 80;     // 最小面积(px²)
-                    s.Number2 = 5;      // 轮廓容差(px)
+                    s.TemplateFile = burrTpl;
+                    s.MatchMode = "轮廓匹配";           // 实拍照片光照不均，轮廓匹配更稳
+                    s.ContourThreshold = 60; s.ContourBlur = 1.5;
+                    s.AngleStart = -30; s.AngleStop = 30; s.AngleStep = 1;
+                    s.ScoreThreshold = 0.2; s.TopN = 1; s.ScaleRange = 0;
+                    s.OutputVar = "partPos";
+                }),
+                MkStep(3, "画ROI(跟随定位)", "框出要查的凸台", s =>
+                {
+                    s.CompareSource = "第2步";
+                    // 模板图（180x180）里，凸台在 (22,25) 起、120x120 的区域
+                    s.Number1 = 22; s.Number2 = 25; s.Number3 = 120; s.Number4 = 120;
+                    s.OutputVar = "burrRoi";
+                }),
+                MkStep(4, "找毛刺", "和标准小图比", s =>
+                {
+                    s.TemplateFile = burrGold;  // 和 ROI 同位置、同大小的标准小图
+                    s.Number1 = 4;      // 毛刺最小高度(px)
+                    s.AreaMin = 6;      // 最小面积(px²)
+                    s.Number2 = 1;      // 轮廓容差(px)
                     s.IndexProbe = 0;   // 零容忍
                     s.OutputVar = "burrCount";
                 }),
-                MkStep(3, "判个数对不对", "有毛刺就判NG", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
-                MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "框"; }),
+                MkStep(5, "判个数对不对", "有毛刺就判NG", s => { s.CompareSource = "第4步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(6, "显示结果", "画到图上", s => { s.CompareSource = "第4步"; s.MeasureType = "框"; }),
             };
             return;
         }
@@ -5539,6 +5556,12 @@ public class FlowViewModel : ViewModelBase
 
     private Mat? _sharedImage;
 
+    // 「画ROI(跟随定位)」把当前图里那块区域校正成和模板 ROI 一样大、一样正的小图，
+    // 后面的「找毛刺」直接拿它和标准小图逐像素比（工件平移/旋转后，比对的仍是同一块画面）。
+    private Mat? _roiPatch;
+    private Mat? _roiPatchOwner;   // 这张小图是从哪张 _sharedImage 裁出来的：换图后旧小图作废
+    private Mat? _roiPatchMap;     // 小图坐标 → 原图坐标（2x3 仿射）
+
     // 单件产品真实结果累计（用于 ProductInspected 事件）
     private bool _curProductOk = true;
     private double _curProductScore = 0;
@@ -5953,7 +5976,7 @@ public class FlowViewModel : ViewModelBase
                 ("edge", "示例：真图找边（难例）", "拍张照片 → 精找直线（暗场里一条很淡的亮带，满屏灰尘）→ 显示结果（3 步，图在「真图找边」工程里）"),
                 ("align", "示例：对位（9张照片标定 + 5张照片转中心 + XYR 发 Modbus）", "读标准件 → 九点平移标定（给 9 张走位照片 + 模板图，自动算出 X/Y 像素当量）→ 五点旋转标定（给 5 张转角照片，自动算出旋转中心）→ 找标准 mark → 读当前件 → 找当前 mark → 对位换算（ΔX、ΔY 毫米 + ΔR 度）→ Modbus 写 ×3 → 显示结果（11 步，照片在「对位标定」工程里；PLC 地址记得改成自己的。相机有畸变的话，先用「镜头标定」拍棋盘格，再在拍照后面加一步「去畸变」）"),
                 ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）"),
-                ("burr", "示例：查毛刺判 NG", "拍张照片 → 找毛刺（和标准件的轮廓比，多出来的那一小块凸起就是毛刺）→ 判个数（零容忍）→ 显示结果（4 步，样张在 SampleImages\\毛刺检测 里；标准图用正常件）")), out var key, out var name)) return;
+                ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）")), out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "🔀" };
             ApplyFlowTemplate(flow, key);
             Flows.Add(flow);
@@ -8174,6 +8197,8 @@ public class FlowViewModel : ViewModelBase
         public bool HasAngle; public double AngleDeg;
         public bool HasCircle; public double Cx, Cy, R;
         public bool HasBox; public double Bx, By, Bw, Bh;
+        /// <summary>模板匹配的缩放倍数（1=和模板一样大）；「画ROI」换算区域时要用。</summary>
+        public double Scale = 1;
         /// <summary>一次查出多个缺陷时，全部框都存这里，显示结果会一个不落地画出来。</summary>
         public System.Collections.Generic.List<(double X, double Y, double W, double H)> Boxes = new();
         /// <summary>零样本查瑕疵算出的热力图（谁有它，「显示结果」就拿它当底图）。</summary>
@@ -9054,6 +9079,163 @@ public class FlowViewModel : ViewModelBase
 
 
 
+            case "TemplateMatch":
+
+            {
+                var tmImg = _sharedImage;
+
+                if (tmImg == null || tmImg.Empty()) return Fail("没有图像");
+
+                var tmPath = Helpers.AppPaths.ResolvePath(step.TemplateFile);
+
+                if (string.IsNullOrWhiteSpace(tmPath) || !File.Exists(tmPath))
+                    return Fail("没选模板图：点属性页里的「📂 选模板图」");
+
+                using var tmTpl = Cv2.ImRead(tmPath, ImreadModes.Grayscale);
+
+                if (tmTpl.Empty()) return Fail("模板图读不出来：" + tmPath);
+
+                using var tmMatcher = new RotatedTemplateMatcher();
+
+                tmMatcher.SetSource(tmImg);
+
+                tmMatcher.UseContour = step.MatchMode == "轮廓匹配";
+
+                if (step.MatchMode == "轮廓匹配")
+                {
+                    tmMatcher.ContourThreshold = step.ContourThreshold;
+                    tmMatcher.ContourBlur = step.ContourBlur;
+                }
+
+                tmMatcher.SetTemplate(tmTpl);
+
+                tmMatcher.ScaleRange = step.ScaleRange;
+
+                var tmResults = tmMatcher.Match(
+                    step.PyramidLevel,
+                    step.AngleStart,
+                    step.AngleStop > 0 ? step.AngleStop : 180,
+                    step.AngleStep <= 0 ? 1 : step.AngleStep,
+                    Math.Clamp(step.ScoreThreshold <= 0 ? 0.7 : step.ScoreThreshold, 0.05, 0.99),
+                    step.Overlap <= 0 ? 0.5 : step.Overlap,
+                    (int)Math.Max(1, step.TopN),
+                    step.DenseMode);
+
+                tmResults = tmResults.OrderByDescending(r => r.Score).ToList();
+
+                if (tmResults.Count == 0)
+                {
+                    step.StatusText = "没匹配到";
+                    _curProductOk = false;
+                    return Fail("没匹配到模板图案");
+                }
+
+                var tm0 = tmResults[0];
+
+                Done($"({tm0.CenterX:F1},{tm0.CenterY:F1}) θ{tm0.Angle:F1} score{tm0.Score:F2}", $"θ{tm0.Angle:F1} 分{tm0.Score:F2}");
+
+                GeoPut(step, new GeoResult
+                {
+                    HasPoint = true, Px = tm0.CenterX, Py = tm0.CenterY,
+                    HasAngle = true, AngleDeg = tm0.Angle,
+                    HasBox = true, Bx = tm0.LeftTopX, By = tm0.LeftTopY,
+                    Bw = tm0.TemplateWidth, Bh = tm0.TemplateHeight,
+                    Scale = tm0.Scale, Value = tm0.Score, Text = $"θ{tm0.Angle:F1}"
+                });
+
+                step.StatusText = tm0.Score >= step.ScoreThreshold ? "匹配成功" : "分数偏低";
+
+                if (tm0.Score < step.ScoreThreshold) _curProductOk = false;
+
+                break;
+
+            }
+
+
+
+            case "RoiByMatch":
+
+            {
+                var rbImg = _sharedImage;
+
+                if (rbImg == null || rbImg.Empty()) return Fail("没有图像");
+
+                var rbSrc = GeoOf(flow, step.CompareSource, step);
+
+                if (rbSrc == null || !rbSrc.HasPoint || rbSrc.Bw < 2 || rbSrc.Bh < 2)
+                    return Fail("前面还没有「图里找图案」的定位结果");
+
+                double rbCx = rbSrc.Bw / 2.0, rbCy = rbSrc.Bh / 2.0;
+
+                double rbAng = (rbSrc.HasAngle ? rbSrc.AngleDeg : 0) * Math.PI / 180.0;
+
+                double rbScale = rbSrc.Scale <= 0 ? 1 : rbSrc.Scale;
+
+                double rbX = step.Number1, rbY = step.Number2, rbW = step.Number3, rbH = step.Number4;
+
+                if (rbW < 2 || rbH < 2) return Fail("ROI 宽高太小，填大一点");
+
+                Point2f RbMap(double x, double y)
+                {
+                    double dx = (x - rbCx) * rbScale, dy = (y - rbCy) * rbScale;
+                    double cos = Math.Cos(rbAng), sin = Math.Sin(rbAng);
+                    return new Point2f(
+                        (float)(rbSrc.Px + dx * cos - dy * sin),
+                        (float)(rbSrc.Py + dx * sin + dy * cos));
+                }
+
+                var rc0 = RbMap(rbX, rbY);
+                var rc1 = RbMap(rbX + rbW, rbY);
+                var rc2 = RbMap(rbX + rbW, rbY + rbH);
+                var rc3 = RbMap(rbX, rbY + rbH);
+
+                double rbx0 = Math.Min(Math.Min(rc0.X, rc1.X), Math.Min(rc2.X, rc3.X));
+                double rby0 = Math.Min(Math.Min(rc0.Y, rc1.Y), Math.Min(rc2.Y, rc3.Y));
+                double rbx1 = Math.Max(Math.Max(rc0.X, rc1.X), Math.Max(rc2.X, rc3.X));
+                double rby1 = Math.Max(Math.Max(rc0.Y, rc1.Y), Math.Max(rc2.Y, rc3.Y));
+
+                int rix = Math.Clamp((int)Math.Round(rbx0), 0, Math.Max(0, rbImg.Width - 2));
+                int riy = Math.Clamp((int)Math.Round(rby0), 0, Math.Max(0, rbImg.Height - 2));
+                int riw = Math.Clamp((int)Math.Round(rbx1 - rbx0), 2, rbImg.Width - rix);
+                int rih = Math.Clamp((int)Math.Round(rby1 - rby0), 2, rbImg.Height - riy);
+
+                // 把这四角校正成「和模板 ROI 一样大、一样正」的小图：工件平移/旋转后，
+                // 小图里的内容和标准小图始终是同一块画面，后面直接比对即可。
+                _roiPatch?.Dispose(); _roiPatch = null;
+                _roiPatchMap?.Dispose(); _roiPatchMap = null;
+                _roiPatchOwner = null;
+                int rpw = Math.Max(8, (int)Math.Round(rbW));
+                int rph = Math.Max(8, (int)Math.Round(rbH));
+                using (var rbAff = Cv2.GetAffineTransform(
+                    new[] { rc0, rc1, rc3 },
+                    new[] { new Point2f(0, 0), new Point2f(rpw, 0), new Point2f(0, rph) }))
+                {
+                    _roiPatch = new Mat();
+                    Cv2.WarpAffine(rbImg, _roiPatch, rbAff, new Size(rpw, rph),
+                        InterpolationFlags.Linear, BorderTypes.Replicate);
+                    _roiPatchMap = new Mat();
+                    Cv2.InvertAffineTransform(rbAff, _roiPatchMap);
+                }
+                _roiPatchOwner = rbImg;
+
+                GeoPut(step, new GeoResult
+                {
+                    HasBox = true, Bx = rix, By = riy, Bw = riw, Bh = rih,
+                    HasPoint = true, Px = rix + riw / 2.0, Py = riy + rih / 2.0,
+                    HasAngle = true, AngleDeg = rbSrc.AngleDeg,
+                    Value = riw * rih, Text = $"{riw}×{rih}"
+                });
+
+                SetVar(step.OutputVar, $"{rix},{riy},{riw},{rih}");
+
+                Done($"{rix},{riy},{riw},{rih}", $"跟随定位 ROI：{riw}×{rih}");
+
+                break;
+
+            }
+
+
+
             case "FindBurr":
 
             {
@@ -9071,16 +9253,32 @@ public class FlowViewModel : ViewModelBase
 
                 if (fbGold.Empty()) return Fail("标准图读不出来：" + fbPath);
 
+                // 检测范围：上一步是「画ROI(跟随定位)」就只在这个框里找；没框就是整张图
+                var fbPrev = GeoOf(flow, "上一步结果", step);
+                OpenCvSharp.Rect? fbRoi = null;
+                if (fbPrev is { HasBox: true } fbR && fbR.Bw > 6 && fbR.Bh > 6)
+                    fbRoi = new OpenCvSharp.Rect((int)Math.Round(fbR.Bx), (int)Math.Round(fbR.By),
+                        (int)Math.Round(fbR.Bw), (int)Math.Round(fbR.Bh));
+                else
+                    fbRoi = ScratchRoi(step);
+
+                // 上一步是「画ROI(跟随定位)」的话，手上已经有一张校正好的小图：
+                // 直接拿它和标准小图比，工件平移/旋转都不影响。
+                bool fbAligned = _roiPatch != null && !_roiPatch.Empty() && _roiPatchMap != null
+                    && ReferenceEquals(_roiPatchOwner, fbCur);
+
                 var fbParam = new Vision.BurrParam
 
                 {
-                    MinHeight = step.Number1 <= 0 ? 10 : step.Number1,
-                    MinArea = step.AreaMin <= 0 ? 80 : step.AreaMin,
-                    Tolerance = step.Number2 <= 0 ? 5 : step.Number2,
-                    Roi = ScratchRoi(step)
+                    MinHeight = step.Number1 <= 0 ? (fbAligned ? 2 : 10) : step.Number1,
+                    MinArea = step.AreaMin <= 0 ? (fbAligned ? 6 : 80) : step.AreaMin,
+                    Tolerance = step.Number2 <= 0 ? (fbAligned ? 1 : 5) : step.Number2,
+                    Roi = fbAligned ? null : fbRoi
                 };
 
-                var (fbSpots, fbOverlay, fbNote) = Vision.BurrFinder.Find(fbCur, fbGold, fbParam);
+                var (fbSpots, fbOverlay, fbNote) = fbAligned
+                    ? Vision.BurrFinder.FindAligned(fbCur, _roiPatch!, fbGold, fbParam, _roiPatchMap!)
+                    : Vision.BurrFinder.Find(fbCur, fbGold, fbParam);
 
                 int fbAllow = (int)Math.Max(0, step.IndexProbe);
 
