@@ -64,6 +64,9 @@
         <StackPanel Margin="0,2,8,20">
 
             <TextBlock Style="{StaticResource iOSTitle}" Text="软件说明书" />
+            <TextBlock FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                       Margin="2,4,0,0"
+                       Text="本软件由 温启志（18719361399）开发 · 纯 OpenCV 实现，不使用商业视觉库" />
             <Border Style="{StaticResource AppleHintBubble}" Margin="0,4,0,12">
                 <TextBlock FontSize="12.5" Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap" LineHeight="20">
                     这本说明书是写给<Run FontWeight="Bold">第一次用、也不会编程</Run>的人看的。照着第一部分从头做一遍（大约 5 分钟，只用电脑里的图片，不用接相机、不用接 PLC），就能跑出一个真正的检测结果。后面几节讲每一页是干什么的、参数怎么填、出了问题怎么查。

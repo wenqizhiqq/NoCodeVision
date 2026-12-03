@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ctrl="clr-namespace:NoCodeVision.Views.Controls"
-        Title="NoCodeVision · 不用写代码的视觉检测软件 · 拍图、找图案、量尺寸、查瑕疵，排好步骤就能用"
+        Title="NoCodeVision · 纯 OpenCV 视觉检测软件 · 不用写代码、不用商业库 · 拍图、找图案、量尺寸、查瑕疵"
         Width="1200" Height="780" 
         WindowState="Maximized" 
         FontFamily="{StaticResource AppleFont}"
@@ -27,7 +27,7 @@
                     </Border>
                     <TextBlock Text="NoCodeVision" FontSize="17" FontWeight="SemiBold"
                                Foreground="{StaticResource TextPrimaryBrush}" Margin="12,0,0,0" />
-                    <TextBlock Text="不用写代码" FontSize="13" Foreground="{StaticResource TextMutedBrush}" Margin="10,2,0,0" />
+                    <TextBlock Text="纯 OpenCV · 不用写代码" FontSize="13" Foreground="{StaticResource TextMutedBrush}" Margin="10,2,0,0" />
                 </StackPanel>
 
                 <!-- 中间分段导航 -->
