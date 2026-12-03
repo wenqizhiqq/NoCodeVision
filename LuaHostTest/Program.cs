@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Threading;
 using NoCodeVision.Scripting;
 
@@ -111,6 +112,56 @@ class Program
         WaitDone();
         Console.WriteLine($"  停止后运行结束 -> {(Done ? "PASS" : "FAIL")}");
         if (!Done) fails++;
+
+        // ---------- 测试4：每个示例模板都能真正跑通 ----------
+        Console.WriteLine("\n== 测试4：脚本流程示例模板逐个运行 ==");
+        var allOutput = new StringBuilder();
+        foreach (var ex in ScriptExamples.All)
+        {
+            PausedSeen = false; Done = false; BpVars.Clear(); BpStack.Clear();
+            var exHost = MakeHost();
+            Output.Clear();
+
+            var syntaxErr = LuaDebugHost.CheckSyntax(ex.Script);
+            exHost.Run(ex.Script, stepMode: false);
+            WaitDone(6000);
+
+            string text;
+            lock (Output) text = string.Join("\n", Output);
+            allOutput.Append(text).Append('\n');
+
+            bool bad = text.Contains("attempt to call a nil value", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("[错误]", StringComparison.Ordinal);
+            bool ok = syntaxErr == null && Done && !bad;
+            Console.WriteLine($"  {ex.Key} ({ex.Title}) -> {(ok ? "PASS" : "FAIL")}");
+            if (!ok)
+            {
+                fails++;
+                if (syntaxErr != null) Console.WriteLine("    语法: " + syntaxErr);
+                Console.WriteLine(text);
+            }
+        }
+
+        // ---------- 测试5：所有注册接口都被示例真正调用过 ----------
+        Console.WriteLine("\n== 测试5：注册接口覆盖检查 ==");
+        string output = allOutput.ToString();
+        (string Api, string Marker)[] markers =
+        {
+            ("print", "=== 注册接口演示开始 ==="),
+            ("log", "[日志]"),
+            ("sleep", "=== 演示结束 ==="),
+            ("vision.grab", "vision.grab() = 1"),
+            ("vision.match", "vision.match = "),
+            ("vision.find", "vision.find = "),
+            ("plc.write", "[plc.write] addr=200 value=1"),
+            ("plc.read", "plc.read(200) = 0"),
+        };
+        foreach (var (api, marker) in markers)
+        {
+            bool ok = output.Contains(marker, StringComparison.Ordinal);
+            Console.WriteLine($"  {api} -> {(ok ? "PASS" : "FAIL")}");
+            if (!ok) fails++;
+        }
 
         Console.WriteLine($"\n========== 结果: {(fails == 0 ? "全部通过 ✅" : fails + " 项失败 ❌")} ==========");
         return fails == 0 ? 0 : 1;

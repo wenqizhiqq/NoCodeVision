@@ -3742,20 +3742,10 @@ public class FlowViewModel : ViewModelBase
             };
             return;
         }
-        // 脚本流程的例子：只换脚本内容，不搭步骤
-        if (key == "lua-empty")
+        // 脚本流程的例子：只换脚本内容，不搭步骤（模板统一维护在 ScriptExamples）
+        if (ScriptExamples.TryGetScript(key, out var script))
         {
-            flow.ScriptContent = "-- 空白脚本：可用接口 vision.* / plc.* / motion.* / print(...)\n-- 例：\n-- local score = vision.match(\"tpl_A.png\")\n-- if score >= 0.85 then plc.write(200, 1) end\n";
-            return;
-        }
-        if (key == "lua-match")
-        {
-            flow.ScriptContent = "-- 示例：抓图 → 模板匹配 → 分数判定 → 写 PLC\nlocal score = vision.grab_and_match(\"tpl_A.png\")   -- 抓一帧并匹配模板，返回 0~1\nlocal threshold = 0.85\nprint(\"匹配分数: \" .. string.format(\"%.3f\", score))\n\nif score >= threshold then\n    plc.write(200, 1)                      -- 合格：发到位信号\n    plc.write(201, math.floor(score * 1000))  -- 把分数放大成整数一起下发\n    print(\"合格，已通知机台\")\nelse\n    plc.write(200, 0)                       -- 不合格：复位信号\n    plc.write(202, 1)                       -- 报警\n    print(\"不合格，已报警\")\nend\n\nsleep(50)\n";
-            return;
-        }
-        if (key == "lua-loop")
-        {
-            flow.ScriptContent = "-- 示例：连续采 10 次取平均，再一次性下发\nlocal sum, n = 0, 10\nfor i = 1, n do\n    local s = vision.grab_and_match(\"tpl_A.png\")\n    sum = sum + s\n    sleep(20)\nend\nlocal avg = sum / n\nprint(\"平均分数: \" .. string.format(\"%.3f\", avg))\nplc.write(210, math.floor(avg * 1000))\n";
+            flow.ScriptContent = script;
             return;
         }
         // 运控例子：上电 → 回零 → 走位 → 等条件 → 开吸盘
@@ -6241,10 +6231,9 @@ public class FlowViewModel : ViewModelBase
 
         AddScriptFlowCmd = new RelayCommand(_ =>
         {
-            if (!PromptFlow("添加脚本流程", $"脚本流程-{Flows.Count + 1}", Opts(
-                ("lua-empty", "空白脚本", "只给几行注释，接口怎么调用写在里面。"),
-                ("lua-match", "示例：匹配分数判定后写PLC", "抓图 → 模板匹配 → 分数和阈值比 → 合格写 PLC，不合格复位并打印"),
-                ("lua-loop", "示例：连采 10 次取平均", "循环抓图取分数、累计求平均，再一次性下发结果")), out var key, out var name)) return;
+            if (!PromptFlow("添加脚本流程", $"脚本流程-{Flows.Count + 1}",
+                Opts(ScriptExamples.All.Select(e => (e.Key, e.Title, e.Desc)).ToArray()),
+                out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "📝", FlowKind = "Script" };
             ApplyFlowTemplate(flow, key);
             Flows.Add(flow);

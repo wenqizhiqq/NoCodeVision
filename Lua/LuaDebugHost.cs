@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using NLua;
 
@@ -134,6 +135,8 @@ public sealed class LuaDebugHost : IDisposable
         try
         {
             _lua = new Lua();
+            // NLua 默认按系统 ANSI 转码，脚本里的中文会变成 '?'；统一按 UTF-8 进出
+            _lua.State.Encoding = Encoding.UTF8;
             SetupGlobals(_lua);
 
             string hookHead = "debug.sethook(function(event, line)\n"
@@ -435,6 +438,7 @@ plc = {
             try
             {
                 using var lua = new Lua();
+                lua.State.Encoding = Encoding.UTF8;
                 // 包成函数体仅做语法解析：编译但不执行用户代码；顶层 return / 局部声明均合法
                 lua.DoString("return function()\n" + script + "\nend");
                 return null;

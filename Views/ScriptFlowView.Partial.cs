@@ -78,6 +78,7 @@ namespace NoCodeVision.Views
                 new ApiItem { Name = "break 跳出循环", Snippet = "break" },
             }},
             new ApiCat { Name = "常用整段", Items = new() {
+                new ApiItem { Name = "全部注册接口演示", Snippet = NoCodeVision.Scripting.ScriptExamples.ByKey("lua-api")?.Script ?? "" },
                 new ApiItem { Name = "拍照 → 匹配 → 判合格 → 写 PLC", Snippet = "local score = vision.match(\"tpl_A.png\")\nif score >= 0.85 then\n    plc.write(200, 1)\nelse\n    plc.write(200, 0)\nend" },
                 new ApiItem { Name = "循环 10 次，每次等 100ms", Snippet = "for i = 1, 10 do\n    print(i)\n    sleep(100)\nend" },
                 new ApiItem { Name = "读 PLC 等到 1（最多等 5 秒）", Snippet = "local t = 0\nwhile plc.read(200) ~= 1 and t < 5000 do\n    sleep(50)\n    t = t + 50\nend\nprint(\"等了 \" .. t .. \" ms\")" },

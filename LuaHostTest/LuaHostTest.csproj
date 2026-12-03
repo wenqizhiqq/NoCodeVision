@@ -16,6 +16,8 @@
     <PackageReference Include="NLua" Version="1.6.3" />
     <!-- 直接编译真实的调试宿主源码，验证其实际行为（含行号偏移修正） -->
     <Compile Include="..\Lua\LuaDebugHost.cs" />
+    <!-- 脚本流程模板：和主程序共用同一份示例，逐个跑一遍验证接口都能调用 -->
+    <Compile Include="..\Lua\ScriptExamples.cs" />
   </ItemGroup>
 
 </Project>
