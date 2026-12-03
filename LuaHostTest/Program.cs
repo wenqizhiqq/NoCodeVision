@@ -75,7 +75,14 @@ class Program
         if (!varOk) fails++;
         Console.WriteLine($"  调用栈条数={BpStack.Count}, 首帧={(BpStack.Count > 0 ? BpStack[0] : "(空)")}");
 
-        host.Resume();
+        // 断点在第 6 行（循环里），继续后每轮还会再命中，这里模拟用户反复点「继续」
+        int resumes = 0;
+        while (!Done && resumes < 10)
+        {
+            if (host.IsPaused) host.Resume();
+            Thread.Sleep(60);
+            resumes++;
+        }
         WaitDone();
         Console.WriteLine($"  恢复后运行结束 -> {(Done ? "PASS" : "FAIL")}");
         if (!Done) fails++;

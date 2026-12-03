@@ -36,10 +36,19 @@ public sealed class LuaDebugHost : IDisposable
     private readonly Action<int> _onCurrentLine;
     private readonly Action<double> _onElapsed;
 
-    /// <summary>本次运行到现在的累计毫秒（没在跑就是上轮停表时的值）；界面收尾记账要用。</summary>
-    public double ElapsedMs => _sw?.Elapsed.TotalMilliseconds ?? 0;
+    /// <summary>本次运行到现在的累计毫秒（扣掉暂停等待时间）；界面收尾记账要用。</summary>
+    public double ElapsedMs => Math.Max(0, EffectiveMs());
     private readonly Action<bool, bool> _onRunState; // running, paused
     private readonly Stopwatch _sw = new();
+    private double _pausedMs;       // 累计暂停时长
+    private double _pauseStartMs;   // 本次暂停开始时的停表读数，0 表示未在暂停
+
+    private double EffectiveMs()
+    {
+        double now = _sw.Elapsed.TotalMilliseconds;
+        double paused = _pausedMs + (_pauseStartMs > 0 ? now - _pauseStartMs : 0);
+        return now - paused;
+    }
 
     private readonly ManualResetEvent _gate = new(true);
     private volatile bool _abort;
@@ -84,6 +93,7 @@ public sealed class LuaDebugHost : IDisposable
         _pauseRequested = false;
         _gate.Set();
         _running = true;
+        _pausedMs = 0; _pauseStartMs = 0;
         _sw.Restart();
         _uiCtx?.Post(_ => _onRunState(true, stepMode), null);
         ThreadPool.QueueUserWorkItem(_ => Execute(script));
@@ -153,7 +163,7 @@ public sealed class LuaDebugHost : IDisposable
             string wrapped = prefix + script;
 
             _lua.DoString(wrapped);
-            SafePost(() => _onOutput("[完成] 脚本执行结束，耗时 " + _sw.ElapsedMilliseconds + " ms"));
+            SafePost(() => _onOutput("[完成] 脚本执行结束，耗时 " + (long)ElapsedMs + " ms"));
         }
         catch (Exception ex)
         {
@@ -258,7 +268,7 @@ plc = {
         SafePost(() =>
         {
             _onCurrentLine(line);
-            _onElapsed(_sw.Elapsed.TotalMilliseconds);
+            _onElapsed(EffectiveMs());
         });
 
         if (_abort)
@@ -276,12 +286,17 @@ plc = {
         }
 
         bool pause = _breakpoints.Contains(line) || byStep || _pauseRequested;
-            if (pause)
-            {
-                _stepMode = 0;
-                _pauseRequested = false;
-                var vars = CaptureVariables();
-                var stack = CaptureCallStack(line);
+        if (pause)
+        {
+            _stepMode = 0;
+            _pauseRequested = false;
+            var vars = CaptureVariables();
+            var stack = CaptureCallStack(line);
+            // 闸门默认是放行的，暂停前必须先关上；否则 WaitOne 立即返回，脚本会一路跑完。
+            // 若在这期间点了停止，立即重新放行，避免永久卡住。
+            _gate.Reset();
+            if (_abort) { _gate.Set(); return; }
+            _pauseStartMs = _sw.Elapsed.TotalMilliseconds;
             SafePost(() =>
             {
                 _onVariables(vars);
@@ -289,6 +304,12 @@ plc = {
                 _onRunState(true, true);
             });
             _gate.WaitOne();
+            // 人停下来看变量的时间不算进行耗时里
+            if (_pauseStartMs > 0)
+            {
+                _pausedMs += _sw.Elapsed.TotalMilliseconds - _pauseStartMs;
+                _pauseStartMs = 0;
+            }
             if (!_abort)
                 SafePost(() => _onRunState(true, false));
         }

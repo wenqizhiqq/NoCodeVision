@@ -6129,8 +6129,11 @@ public class FlowViewModel : ViewModelBase
 
                 onRunState: (running, paused) =>
                 {
+                    bool wasRunning = ScriptIsRunning;
                     ScriptIsRunning = running; ScriptIsPaused = paused;
-                    if (running && !paused) ResetLineMs();
+                    // 只有「从停止到开始」才清空；单步继续 / 断点继续都会发 (running, false)，
+                    // 在这里清会把刚记好的那一行耗时抹掉，看起来就像行耗时永远不显示。
+                    if (running && !wasRunning) ResetLineMs();
                     if (!running && !paused) FlushLineMs(_luaHost.ElapsedMs);
                     CommandManager.InvalidateRequerySuggested();
                 });
