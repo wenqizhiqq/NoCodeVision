@@ -607,6 +607,16 @@ public class VisionFlowStep : ViewModelBase
 
     private double _roiH = 80;
 
+    /// <summary>「画ROI」画出来的区域形状：「矩形」或「手绘」。手绘用 RoiPoints 记轮廓点。</summary>
+    public string RoiShape { get => _roiShape; set => SetField(ref _roiShape, value); }
+
+    private string _roiShape = "矩形";
+
+    /// <summary>手绘轮廓点（模板图像素坐标），格式 "x,y;x,y;..."；少于 3 个点时按矩形走。</summary>
+    public string RoiPoints { get => _roiPoints; set => SetField(ref _roiPoints, value); }
+
+    private string _roiPoints = "";
+
 
 
     public double ScoreThreshold { get => _scoreThreshold; set => SetField(ref _scoreThreshold, value); }
@@ -4331,9 +4341,21 @@ public class FlowViewModel : ViewModelBase
 
     public bool SelectedOperatorUsesRoi => OperatorCatalog.Find(_selectedStep?.StepType)?.UsesRoi == true;
 
-    /// <summary>「要看哪一块」这块要不要显示：图里找图案有自己的框选面板，画ROI用的是模板坐标，都不用它。</summary>
+    /// <summary>「要看哪一块」这块要不要显示：图里找图案有自己的框选面板，画ROI用的也是自己的手绘面板，都不用它。</summary>
     public bool SelectedOperatorShowsRoiBlock => SelectedOperatorUsesRoi
         && _selectedStep?.StepType is not ("TemplateMatch" or "RoiByMatch");
+
+    /// <summary>「画ROI」当前画矩形还是手绘轮廓；和 RoiImageView 的模式按钮双向绑定。</summary>
+    public string SelectedRoiShape
+    {
+        get => _selectedStep?.RoiShape == "手绘" ? "Lasso" : "Roi";
+        set
+        {
+            if (_selectedStep == null) return;
+            _selectedStep.RoiShape = value == "Lasso" ? "手绘" : "矩形";
+            OnPropertyChanged(nameof(SelectedRoiShape));
+        }
+    }
 
     /// <summary>面板顶部那句「操作顺序：1 …  → 2 …」，让新手知道先动哪一项。</summary>
     public string SelectedOperatorOrderText => OperatorCatalog.Find(_selectedStep?.StepType)?.OrderLine ?? "";
@@ -4387,6 +4409,7 @@ public class FlowViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedOperatorDesc));
         OnPropertyChanged(nameof(SelectedOperatorUsesRoi));
         OnPropertyChanged(nameof(SelectedOperatorShowsRoiBlock));
+        OnPropertyChanged(nameof(SelectedRoiShape));
         OnPropertyChanged(nameof(SelectedOperatorOrderText));
         OnPropertyChanged(nameof(SelectedBlockRoiNo));
         OnPropertyChanged(nameof(SelectedBlockGoldenNo));
@@ -4405,6 +4428,21 @@ public class FlowViewModel : ViewModelBase
         => step.RoiW > 2 && step.RoiH > 2 && !(step.RoiX == 10 && step.RoiY == 10 && step.RoiW == 120 && step.RoiH == 80)
             ? new OpenCvSharp.Rect((int)step.RoiX, (int)step.RoiY, (int)step.RoiW, (int)step.RoiH)
             : (OpenCvSharp.Rect?)null;
+
+    /// <summary>解析手绘轮廓 "x,y;x,y;..."；少于 3 个点回空列表（按矩形处理）。</summary>
+    static List<Point2f> ParseRoiPoints(string? text)
+    {
+        var list = new List<Point2f>();
+        if (string.IsNullOrWhiteSpace(text)) return list;
+        foreach (var seg in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var ab = seg.Split(',');
+            if (ab.Length != 2) continue;
+            if (float.TryParse(ab[0], out float x) && float.TryParse(ab[1], out float y))
+                list.Add(new Point2f(x, y));
+        }
+        return list.Count >= 3 ? list : new List<Point2f>();
+    }
 
     /// <summary>把某个工具变成当前流程末尾的一个步骤（「➕ 添加」按钮和两级菜单共用）。</summary>
     void AddStepOf(string? tool)
@@ -4541,11 +4579,10 @@ public class FlowViewModel : ViewModelBase
 
     {
 
-        // 画ROI(跟随定位)：改了模板坐标就立刻重画预览，能直接看到框在模板图上的位置
+        // 画ROI(跟随定位)：换了「用第几步定位」才需要重新找模板图；框的位置由 RoiImageView 自己画，
+        // 不再随 Number1~4 重载预览（否则拖动时源图一换，视图会自动复位，框都画不稳）。
         if (_selectedStep?.StepType == "RoiByMatch"
-            && e.PropertyName is nameof(VisionFlowStep.Number1) or nameof(VisionFlowStep.Number2)
-                or nameof(VisionFlowStep.Number3) or nameof(VisionFlowStep.Number4)
-                or nameof(VisionFlowStep.CompareSource))
+            && e.PropertyName is nameof(VisionFlowStep.CompareSource))
             LoadTemplatePreview(_selectedStep);
 
         if (e.PropertyName is nameof(VisionFlowStep.MatchMode)
@@ -5588,6 +5625,7 @@ public class FlowViewModel : ViewModelBase
     private Mat? _roiPatch;
     private Mat? _roiPatchOwner;   // 这张小图是从哪张 _sharedImage 裁出来的：换图后旧小图作废
     private Mat? _roiPatchMap;     // 小图坐标 → 原图坐标（2x3 仿射）
+    private Mat? _roiMask;         // 手绘轮廓在 _roiPatch 上的 mask：限定后面的检测只看圈住的区域
 
     // 单件产品真实结果累计（用于 ProductInspected 事件）
     private bool _curProductOk = true;
@@ -7879,8 +7917,8 @@ public class FlowViewModel : ViewModelBase
 
 
     /// <summary>
-    /// 画ROI(跟随定位) 的预览：把「第N步」的模板图画出来，并把 Number1~4 的框叠在上面。
-    /// 这个算子不用在当前图上画框——ROI 是模板图上的一块，跟着定位走。
+    /// 画ROI(跟随定位) 的预览：把「第N步」的模板图原样交给 RoiImageView，用户在上面直接拖框或手绘轮廓。
+    /// ROI 记的是模板图上的位置，运行时会跟着定位换算到当前图。
     /// </summary>
     private void LoadRoiByMatchPreview(VisionFlowStep step)
     {
@@ -7905,27 +7943,16 @@ public class FlowViewModel : ViewModelBase
 
         try
         {
-            using var img = Cv2.ImRead(tplPath, ImreadModes.Color);
-            if (img.Empty())
-            {
-                TemplatePreviewSource = null;
-                TemplatePreviewInfo = "模板图读不出来";
-                return;
-            }
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri(tplPath);
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.EndInit();
+            bmp.Freeze();
 
-            int rx = Math.Clamp((int)Math.Round(step.Number1), 0, Math.Max(0, img.Width - 2));
-            int ry = Math.Clamp((int)Math.Round(step.Number2), 0, Math.Max(0, img.Height - 2));
-            int rw = Math.Clamp((int)Math.Round(step.Number3), 2, Math.Max(2, img.Width - rx));
-            int rh = Math.Clamp((int)Math.Round(step.Number4), 2, Math.Max(2, img.Height - ry));
-
-            var rect = new Rect(rx, ry, rw, rh);
-            var orange = new Scalar(0, 140, 255);
-            Cv2.Rectangle(img, rect, orange, 2);
-            Cv2.PutText(img, $"ROI {rw}x{rh}", new Point(rx, Math.Max(14, ry - 6)),
-                HersheyFonts.HersheyPlain, 0.8, orange, 1, LineTypes.AntiAlias);
-
-            TemplatePreviewSource = MatToBitmapSource(img);
-            TemplatePreviewInfo = $"模板图上框的是：X{rx}  Y{ry}  宽{rw}  高{rh}（跟着定位走）";
+            TemplatePreviewSource = bmp;
+            TemplatePreviewInfo = $"模板图 {bmp.PixelWidth}×{bmp.PixelHeight}：在图上拖框（框选）或按住左键画一圈（手绘）。" +
+                                  "运行时这块区域会自动跟着定位换算到当前图。";
         }
 
         catch
@@ -9311,7 +9338,23 @@ public class FlowViewModel : ViewModelBase
 
                 double rbScale = rbSrc.Scale <= 0 ? 1 : rbSrc.Scale;
 
+                // 手绘轮廓（模板图坐标）：有 3 个点就按多边形走，外接框当 ROI 尺寸
+                var rbPolyTpl = ParseRoiPoints(step.RoiPoints);
+
+                bool rbUsePoly = step.RoiShape == "手绘" && rbPolyTpl.Count >= 3;
+
                 double rbX = step.Number1, rbY = step.Number2, rbW = step.Number3, rbH = step.Number4;
+
+                if (rbUsePoly)
+                {
+                    rbX = rbPolyTpl.Min(p => p.X);
+                    rbY = rbPolyTpl.Min(p => p.Y);
+                    rbW = Math.Max(2, rbPolyTpl.Max(p => p.X) - rbX);
+                    rbH = Math.Max(2, rbPolyTpl.Max(p => p.Y) - rbY);
+
+                    // 把外接框写回参数，界面上的数字和画出来的区域保持一致
+                    step.Number1 = rbX; step.Number2 = rbY; step.Number3 = rbW; step.Number4 = rbH;
+                }
 
                 if (rbW < 2 || rbH < 2) return Fail("ROI 宽高太小，填大一点");
 
@@ -9329,10 +9372,24 @@ public class FlowViewModel : ViewModelBase
                 var rc2 = RbMap(rbX + rbW, rbY + rbH);
                 var rc3 = RbMap(rbX, rbY + rbH);
 
-                double rbx0 = Math.Min(Math.Min(rc0.X, rc1.X), Math.Min(rc2.X, rc3.X));
-                double rby0 = Math.Min(Math.Min(rc0.Y, rc1.Y), Math.Min(rc2.Y, rc3.Y));
-                double rbx1 = Math.Max(Math.Max(rc0.X, rc1.X), Math.Max(rc2.X, rc3.X));
-                double rby1 = Math.Max(Math.Max(rc0.Y, rc1.Y), Math.Max(rc2.Y, rc3.Y));
+                // 手绘轮廓映射到当前图（用来画橙色轮廓、算外接框）
+                Point2f[]? rbPolyMap = rbUsePoly
+                    ? rbPolyTpl.Select(p => RbMap(p.X, p.Y)).ToArray()
+                    : null;
+
+                double rbx0, rby0, rbx1, rby1;
+                if (rbPolyMap != null)
+                {
+                    rbx0 = rbPolyMap.Min(p => p.X); rbx1 = rbPolyMap.Max(p => p.X);
+                    rby0 = rbPolyMap.Min(p => p.Y); rby1 = rbPolyMap.Max(p => p.Y);
+                }
+                else
+                {
+                    rbx0 = Math.Min(Math.Min(rc0.X, rc1.X), Math.Min(rc2.X, rc3.X));
+                    rby0 = Math.Min(Math.Min(rc0.Y, rc1.Y), Math.Min(rc2.Y, rc3.Y));
+                    rbx1 = Math.Max(Math.Max(rc0.X, rc1.X), Math.Max(rc2.X, rc3.X));
+                    rby1 = Math.Max(Math.Max(rc0.Y, rc1.Y), Math.Max(rc2.Y, rc3.Y));
+                }
 
                 int rix = Math.Clamp((int)Math.Round(rbx0), 0, Math.Max(0, rbImg.Width - 2));
                 int riy = Math.Clamp((int)Math.Round(rby0), 0, Math.Max(0, rbImg.Height - 2));
@@ -9343,6 +9400,7 @@ public class FlowViewModel : ViewModelBase
                 // 小图里的内容和标准小图始终是同一块画面，后面直接比对即可。
                 _roiPatch?.Dispose(); _roiPatch = null;
                 _roiPatchMap?.Dispose(); _roiPatchMap = null;
+                _roiMask?.Dispose(); _roiMask = null;
                 _roiPatchOwner = null;
                 int rpw = Math.Max(8, (int)Math.Round(rbW));
                 int rph = Math.Max(8, (int)Math.Round(rbH));
@@ -9357,6 +9415,16 @@ public class FlowViewModel : ViewModelBase
                     Cv2.InvertAffineTransform(rbAff, _roiPatchMap);
                 }
                 _roiPatchOwner = rbImg;
+
+                // 手绘轮廓 → 校正小图上的 mask：模板坐标减掉外接框左上角就是小图坐标
+                if (rbUsePoly)
+                {
+                    _roiMask = Mat.Zeros(new Size(rpw, rph), MatType.CV_8UC1);
+                    var mkPts = rbPolyTpl.Select(p => new Point(
+                        Math.Clamp((int)Math.Round((p.X - rbX) * rpw / rbW), 0, rpw - 1),
+                        Math.Clamp((int)Math.Round((p.Y - rbY) * rph / rbH), 0, rph - 1))).ToArray();
+                    Cv2.FillPoly(_roiMask, new[] { mkPts }, Scalar.All(255), LineTypes.AntiAlias);
+                }
 
                 GeoPut(step, new GeoResult
                 {
@@ -9377,20 +9445,21 @@ public class FlowViewModel : ViewModelBase
                         Cv2.CvtColor(rbImg, rbDraw, ColorConversionCodes.GRAY2BGR);
                     }
 
-                    var rbQuad = new[] { rc0, rc1, rc2, rc3 }
+                    var rbShapePts = (rbPolyMap ?? new[] { rc0, rc1, rc2, rc3 })
                         .Select(p => new Point(
                             Math.Clamp((int)Math.Round(p.X), 0, rbDraw.Width - 1),
                             Math.Clamp((int)Math.Round(p.Y), 0, rbDraw.Height - 1))).ToArray();
                     var rbColor = new Scalar(0, 140, 255);
-                    Cv2.Polylines(rbDraw, new[] { rbQuad }, true, rbColor, 2, LineTypes.AntiAlias);
+                    Cv2.Polylines(rbDraw, new[] { rbShapePts }, true, rbColor, 2, LineTypes.AntiAlias);
                     Cv2.PutText(rbDraw, $"ROI {riw}x{rih}",
-                        new Point(rbQuad[0].X, Math.Max(14, rbQuad[0].Y - 8)),
+                        new Point(rbShapePts[0].X, Math.Max(14, rbShapePts[0].Y - 8)),
                         HersheyFonts.HersheyPlain, 0.8, rbColor, 1, LineTypes.AntiAlias);
 
                     using (rbDraw) ResultImage = MatToBitmapSource(rbDraw);
                 }
 
-                Done($"{rix},{riy},{riw},{rih}", $"跟随定位 ROI：{riw}×{rih}");
+                Done($"{rix},{riy},{riw},{rih}",
+                    rbUsePoly ? $"手绘 ROI：{riw}×{rih}（{rbPolyTpl.Count} 点）" : $"跟随定位 ROI：{riw}×{rih}");
 
                 break;
 
@@ -9429,13 +9498,18 @@ public class FlowViewModel : ViewModelBase
                 bool fbAligned = _roiPatch != null && !_roiPatch.Empty() && _roiPatchMap != null
                     && ReferenceEquals(_roiPatchOwner, fbCur);
 
+                // 手绘轮廓：只有圈住的区域参与判定（mask 和校正小图同尺寸才用）
+                bool fbMaskOk = fbAligned && _roiMask != null && !_roiMask.Empty()
+                    && _roiPatch != null && _roiMask.Size() == _roiPatch.Size();
+
                 var fbParam = new Vision.BurrParam
 
                 {
                     MinHeight = step.Number1 <= 0 ? (fbAligned ? 2 : 10) : step.Number1,
                     MinArea = step.AreaMin <= 0 ? (fbAligned ? 6 : 80) : step.AreaMin,
                     Tolerance = step.Number2 <= 0 ? (fbAligned ? 1 : 5) : step.Number2,
-                    Roi = fbAligned ? null : fbRoi
+                    Roi = fbAligned ? null : fbRoi,
+                    Mask = fbMaskOk ? _roiMask : null
                 };
 
                 var (fbSpots, fbOverlay, fbNote) = fbAligned

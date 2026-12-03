@@ -580,16 +580,16 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <!-- 画ROI(跟随定位)：ROI 是「模板图上」的一块，这里直接画出来 -->
+                        <!-- 画ROI(跟随定位)：直接在模板图上框选或手绘轮廓，运行时跟着定位换算到当前图 -->
                         <StackPanel Visibility="{Binding SelectedStep.StepType, Converter={StaticResource KindVis}, ConverterParameter=RoiByMatch}">
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <Border Style="{StaticResource AppleGuideCard}" Margin="12,6,12,8">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📐 画ROI(跟随定位)" /> — 框住模板图上的哪一块</TextBlock>
-                                    <TextBlock Style="{StaticResource AppleGuideText}" Text="这里不用在当前图上画框。ROI 指的是下面「模板上 X/Y/宽/高」在模板图上的位置；工件平移/旋转后，运行时会自动把它换算到当前图上（橙色框）。" TextWrapping="Wrap" />
+                                    <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📐 画ROI(跟随定位)" /> — 画出要检查的那块区域</TextBlock>
+                                    <TextBlock Style="{StaticResource AppleGuideText}" Text="在下面这张模板图上直接画：点「框选」拖一个矩形，或点「手绘」按住左键沿要查的边缘画一圈（松手自动闭合）。运行时会按定位结果把这块区域换算到当前图上（橙色轮廓/框）。" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
-                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="模板图上框住的位置（改了下面的数，这张图会跟着变）" Margin="16,0,16,4" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="模板图上画出要检查的区域（框选 / 手绘）" Margin="16,0,16,4" TextWrapping="Wrap" />
                             <Border Margin="16,0,16,4" Background="{StaticResource PreviewBgBrush}" CornerRadius="10" ClipToBounds="True">
                                 <Grid>
                                     <TextBlock Text="还没有模板&#x0a;先在第2步选模板图" Foreground="#8E8E93" FontSize="11" TextAlignment="Center"
@@ -605,9 +605,18 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <Image Source="{Binding TemplatePreviewSource}" MaxHeight="220" Stretch="Uniform" Margin="6">
-                                        <Image.Style>
-                                            <Style TargetType="Image">
+                                    <ctrl:RoiImageView Margin="4"
+                                                       Height="{Binding ActualWidth, RelativeSource={RelativeSource Self}, Converter={StaticResource WidthToHeight}, ConverterParameter=0.7}"
+                                                       ShowAllTools="False"
+                                                       SourceImage="{Binding TemplatePreviewSource}"
+                                                       MeasureMode="{Binding SelectedRoiShape, Mode=TwoWay, FallbackValue=Roi}"
+                                                       RoiX="{Binding SelectedStep.Number1, Mode=TwoWay, FallbackValue=0}"
+                                                       RoiY="{Binding SelectedStep.Number2, Mode=TwoWay, FallbackValue=0}"
+                                                       RoiW="{Binding SelectedStep.Number3, Mode=TwoWay, FallbackValue=120}"
+                                                       RoiH="{Binding SelectedStep.Number4, Mode=TwoWay, FallbackValue=120}"
+                                                       RoiPoints="{Binding SelectedStep.RoiPoints, Mode=TwoWay, FallbackValue=''}">
+                                        <ctrl:RoiImageView.Style>
+                                            <Style TargetType="ctrl:RoiImageView">
                                                 <Setter Property="Visibility" Value="Visible" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding TemplatePreviewSource}" Value="{x:Null}">
@@ -615,8 +624,8 @@
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </Image.Style>
-                                    </Image>
+                                        </ctrl:RoiImageView.Style>
+                                    </ctrl:RoiImageView>
                                 </Grid>
                             </Border>
                             <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding TemplatePreviewInfo}" Margin="16,0,16,8" TextWrapping="Wrap" />

@@ -21,6 +21,12 @@ public sealed class BurrParam
 
     /// <summary>只看框起来的那块（null = 整张图）。</summary>
     public Rect? Roi { get; set; }
+
+    /// <summary>
+    /// 只看圈住的那块（手绘不规则轮廓）。和 ROI 小图同尺寸，非 0 的地方才算数；
+    /// null = 不限制。
+    /// </summary>
+    public Mat? Mask { get; set; }
 }
 
 /// <summary>
@@ -435,6 +441,26 @@ public static class BurrFinder
             }
         }
 
+        // 手绘轮廓：只保留圈住区域里的毛刺（mask 中心点判定）；轮廓也一起同步过滤
+        bool useMask = p.Mask != null && !p.Mask.Empty() && p.Mask.Size() == curGray.Size();
+        if (useMask && patchSpots.Count > 0)
+        {
+            var mask = p.Mask!;
+            var keepS = new List<(double X, double Y, double W, double H, double Height, double Area)>();
+            var keepO = new List<(Point[] pts, double cx, double cy)>();
+            for (int i = 0; i < patchSpots.Count; i++)
+            {
+                var s = patchSpots[i];
+                int mx = Math.Clamp((int)Math.Round(s.X + s.W / 2), 0, curGray.Width - 1);
+                int my = Math.Clamp((int)Math.Round(s.Y + s.H / 2), 0, curGray.Height - 1);
+                if (mask.At<byte>(my, mx) == 0) continue;
+                keepS.Add(s);
+                if (i < patchOutlines.Count) keepO.Add(patchOutlines[i]);
+            }
+            patchSpots = keepS;
+            patchOutlines = keepO;
+        }
+
         // 小图坐标 → 原图坐标；毛刺框和轮廓都给原图坐标，后面的「显示结果」也能直接画
         var draw = ToBgr(source);
         var red = new Scalar(48, 59, 255);
@@ -467,20 +493,42 @@ public static class BurrFinder
         }
         resultSpots.Sort((a, b) => b.Height.CompareTo(a.Height));
 
-        // 检测范围（ROI 四角）画绿框
-        var roiQuad = new[]
+        // 检测范围画绿框：手绘就照着不规则轮廓画，矩形就画 ROI 四角
+        if (useMask)
         {
-            MapPt(patchToSource, 0, 0),
-            MapPt(patchToSource, curGray.Width, 0),
-            MapPt(patchToSource, curGray.Width, curGray.Height),
-            MapPt(patchToSource, 0, curGray.Height),
-        };
-        Cv2.Polylines(draw, new[]
+            using var mkClone = p.Mask!.Clone();
+            Cv2.FindContours(mkClone, out var maskContours, out _,
+                RetrievalModes.External, ContourApproximationModes.ApproxSimple);
+            foreach (var mc in maskContours)
+            {
+                if (mc.Length < 3) continue;
+                var gp = new Point[mc.Length];
+                for (int j = 0; j < mc.Length; j++)
+                {
+                    var q = MapPt(patchToSource, mc[j].X, mc[j].Y);
+                    gp[j] = new Point(
+                        Math.Clamp((int)Math.Round(q.X), 0, draw.Width - 1),
+                        Math.Clamp((int)Math.Round(q.Y), 0, draw.Height - 1));
+                }
+                Cv2.Polylines(draw, new[] { gp }, true, green, Math.Max(1, th - 1), LineTypes.AntiAlias);
+            }
+        }
+        else
         {
-            roiQuad.Select(q => new Point(
-                Math.Clamp((int)Math.Round(q.X), 0, draw.Width - 1),
-                Math.Clamp((int)Math.Round(q.Y), 0, draw.Height - 1))).ToArray()
-        }, true, green, Math.Max(1, th - 1), LineTypes.AntiAlias);
+            var roiQuad = new[]
+            {
+                MapPt(patchToSource, 0, 0),
+                MapPt(patchToSource, curGray.Width, 0),
+                MapPt(patchToSource, curGray.Width, curGray.Height),
+                MapPt(patchToSource, 0, curGray.Height),
+            };
+            Cv2.Polylines(draw, new[]
+            {
+                roiQuad.Select(q => new Point(
+                    Math.Clamp((int)Math.Round(q.X), 0, draw.Width - 1),
+                    Math.Clamp((int)Math.Round(q.Y), 0, draw.Height - 1))).ToArray()
+            }, true, green, Math.Max(1, th - 1), LineTypes.AntiAlias);
+        }
 
         // 毛刺：不规则红色轮廓
         foreach (var o in mappedOutlines)

@@ -87,6 +87,30 @@ namespace NoCodeVision.Views.Controls
         public static readonly DependencyProperty RoiAngleProperty =
             DependencyProperty.Register(nameof(RoiAngle), typeof(double), typeof(RoiImageView), new PropertyMetadata(0.0, OnRoiChanged));
 
+        /// <summary>
+        /// 手绘轮廓点（图像像素坐标），格式 "x,y;x,y;..."。
+        /// 有 3 个以上点时优先画多边形，矩形框只当外接框显示。
+        /// </summary>
+        public string RoiPoints
+        {
+            get => (string)GetValue(RoiPointsProperty);
+            set => SetValue(RoiPointsProperty, value);
+        }
+        public static readonly DependencyProperty RoiPointsProperty =
+            DependencyProperty.Register(nameof(RoiPoints), typeof(string), typeof(RoiImageView),
+                new PropertyMetadata("", OnRoiChanged));
+
+        public static readonly DependencyProperty ShowAllToolsProperty =
+            DependencyProperty.Register(nameof(ShowAllTools), typeof(bool), typeof(RoiImageView),
+                new PropertyMetadata(true, (d, e) => ((RoiImageView)d).UpdateModeButtons()));
+
+        /// <summary>是否显示全部工具按钮。只看「框选 / 手绘」的场景把它关掉，免得误点。</summary>
+        public bool ShowAllTools
+        {
+            get => (bool)GetValue(ShowAllToolsProperty);
+            set => SetValue(ShowAllToolsProperty, value);
+        }
+
         public IEnumerable? Overlays
         {
             get => (IEnumerable?)GetValue(OverlaysProperty);
@@ -140,6 +164,7 @@ namespace NoCodeVision.Views.Controls
                 v._measureDragging = false;
                 v._roiDragging = false;
                 v._rotating = false;
+                v._lassoDragging = false;
                 if (v.PixelCanvas.IsMouseCaptured) v.PixelCanvas.ReleaseMouseCapture();
                 v.UpdateModeButtons();
             }
@@ -366,16 +391,50 @@ namespace NoCodeVision.Views.Controls
 
         private void RenderRoi()
         {
-            if (ImagePixelWidth <= 0) { RoiRect.Visibility = Visibility.Collapsed; HideHandles(); Hrot.Visibility = Visibility.Collapsed; return; }
+            if (ImagePixelWidth <= 0)
+            {
+                RoiRect.Visibility = Visibility.Collapsed;
+                RoiPoly.Visibility = Visibility.Collapsed;
+                HideHandles(); Hrot.Visibility = Visibility.Collapsed; return;
+            }
 
-            double x = RoiX, y = RoiY, w = Math.Max(RoiW, 4), h = Math.Max(RoiH, 4);
+            // 限制在图像范围内：默认值或手输过大的宽高都不会把框画到图外面
+            double x = Math.Clamp(RoiX, 0, Math.Max(0, ImagePixelWidth - 4));
+            double y = Math.Clamp(RoiY, 0, Math.Max(0, ImagePixelHeight - 4));
+            double w = Math.Clamp(RoiW, 4, Math.Max(4, ImagePixelWidth - x));
+            double h = Math.Clamp(RoiH, 4, Math.Max(4, ImagePixelHeight - y));
             bool isRot = MeasureMode == "RotatedRect";
             bool isPoint = MeasureMode == "Point";
+            bool hasPoly = false;
+            List<Point> poly = new();
+            if (MeasureMode == "Lasso") hasPoly = TryParseRoiPoints(RoiPoints, out poly);
+
+            // 手绘轮廓：画半透明多边形；矩形框退化成虚线外接框，只做参考
+            if (hasPoly)
+            {
+                RoiPoly.Points = new PointCollection(poly);
+                RoiPoly.Visibility = Visibility.Visible;
+                RoiRect.StrokeDashArray = new DoubleCollection { 4, 3 };
+                Hrot.Visibility = Visibility.Collapsed;
+                HideHandles();
+                RoiTipText.Text = $"手绘 {poly.Count} 点  X:{RoiX:F0}  Y:{RoiY:F0}  W:{RoiW:F0}  H:{RoiH:F0}";
+            }
+            else
+            {
+                RoiPoly.Visibility = Visibility.Collapsed;
+                RoiRect.StrokeDashArray = null;
+            }
 
             RoiRect.Width = w; RoiRect.Height = h;
             Canvas.SetLeft(RoiRect, x); Canvas.SetTop(RoiRect, y);
             RoiRect.RenderTransform = isRot ? new RotateTransform(RoiAngle, w / 2, h / 2) : null;
             RoiRect.Visibility = isPoint ? Visibility.Collapsed : Visibility.Visible;
+
+            if (hasPoly)
+            {
+                // 多边形已经画好，手柄不再参与
+                return;
+            }
 
             if (isRot)
             {
@@ -406,6 +465,24 @@ namespace NoCodeVision.Views.Controls
             RoiTipText.Text = $"X:{RoiX:F0}  Y:{RoiY:F0}  W:{RoiW:F0}  H:{RoiH:F0}" + (isRot ? $"  ∠:{RoiAngle:F0}°" : "");
         }
 
+        /// <summary>解析 "x,y;x,y;..." 形式的轮廓点；少于 3 个点视为没有轮廓。</summary>
+        private static bool TryParseRoiPoints(string? text, out List<Point> pts)
+        {
+            pts = new List<Point>();
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            foreach (var seg in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var ab = seg.Split(',');
+                if (ab.Length != 2) continue;
+                if (double.TryParse(ab[0], out double px) && double.TryParse(ab[1], out double py))
+                    pts.Add(new Point(px, py));
+            }
+            return pts.Count >= 3;
+        }
+
+        private static string ToRoiPointsString(IEnumerable<Point> pts)
+            => string.Join(";", pts.Select(p => $"{p.X:F0},{p.Y:F0}"));
+
         private void PlaceHandle(Rectangle h, double x, double y)
         {
             Canvas.SetLeft(h, x); Canvas.SetTop(h, y); h.Visibility = Visibility.Visible;
@@ -426,7 +503,7 @@ namespace NoCodeVision.Views.Controls
             for (int i = Layer.Children.Count - 1; i >= 0; i--)
             {
                 var c = Layer.Children[i];
-                if (c != RoiRect && c != Htl && c != Htr && c != Hbl && c != Hbr)
+                if (c != RoiRect && c != RoiPoly && c != Htl && c != Htr && c != Hbl && c != Hbr)
                     toRemove.Add(c);
             }
             foreach (var c in toRemove) Layer.Children.Remove(c);
@@ -483,6 +560,10 @@ namespace NoCodeVision.Views.Controls
         private bool _rotating;
         private Point _roiStart;
 
+        // 手绘轮廓：按住左键一路采集点，松手闭上
+        private bool _lassoDragging;
+        private readonly List<Point> _lassoPoints = new();
+
         private bool _measureDragging;
         private Point _measureStart;
         private Point _measureCurrent;
@@ -527,6 +608,20 @@ namespace NoCodeVision.Views.Controls
                     e.Handled = true;
                     return;
                 }
+                if (MeasureMode == "Lasso")
+                {
+                    // 重新画：先清掉上一圈的轮廓
+                    _lassoDragging = true;
+                    _lassoPoints.Clear();
+                    _lassoPoints.Add(p);
+                    PixelCanvas.CaptureMouse();
+                    RoiTip.Visibility = Visibility.Visible;
+                    RoiPoints = ToRoiPointsString(_lassoPoints);
+                    e.Handled = true;
+                    return;
+                }
+                _lassoDragging = false;
+                RoiPoints = ""; // 用矩形框时把手绘轮廓清掉，避免多边形盖住矩形
                 _roiDragging = true;
                 _roiStart = p;
                 PixelCanvas.CaptureMouse();
@@ -538,7 +633,22 @@ namespace NoCodeVision.Views.Controls
 
         private void OnMouseMove(object sender, MouseEventArgs e)
         {
-            if (_measureDragging)
+            if (_lassoDragging)
+            {
+                var p = e.GetPosition(PixelCanvas);
+                if (_lassoPoints.Count > 0)
+                {
+                    var last = _lassoPoints[_lassoPoints.Count - 1];
+                    if ((p - last).Length >= 2)
+                    {
+                        _lassoPoints.Add(p);
+                        RoiPoints = ToRoiPointsString(_lassoPoints);
+                        // 外接框跟着一起走，虚线框不会停在旧位置
+                        if (_lassoPoints.Count >= 3) UpdateRectFromPoints(_lassoPoints);
+                    }
+                }
+            }
+            else if (_measureDragging)
             {
                 _measureCurrent = e.GetPosition(PixelCanvas);
                 _previewMeasure = BuildMeasure(_measureStart, _measureCurrent);
@@ -572,6 +682,21 @@ namespace NoCodeVision.Views.Controls
             {
                 _rotating = false;
                 PixelCanvas.ReleaseMouseCapture();
+            }
+            else if (e.ChangedButton == MouseButton.Left && _lassoDragging)
+            {
+                _lassoDragging = false;
+                RoiTip.Visibility = Visibility.Collapsed;
+                if (PixelCanvas.IsMouseCaptured) PixelCanvas.ReleaseMouseCapture();
+                if (_lassoPoints.Count >= 3)
+                {
+                    RoiPoints = ToRoiPointsString(_lassoPoints);
+                    UpdateRectFromPoints(_lassoPoints);
+                }
+                else
+                {
+                    RoiPoints = ""; // 点太少，当误触
+                }
             }
             else if (e.ChangedButton == MouseButton.Left && _roiDragging)
             {
@@ -727,10 +852,17 @@ namespace NoCodeVision.Views.Controls
         {
             if (BtnModeRoi == null) return;
             SetBtnActive(BtnModeRoi, MeasureMode == "Roi");
+            SetBtnActive(BtnModeLasso, MeasureMode == "Lasso");
             SetBtnActive(BtnModeLine, MeasureMode == "Line");
             SetBtnActive(BtnModeCircle, MeasureMode == "Circle");
             SetBtnActive(BtnModePoint, MeasureMode == "Point");
             SetBtnActive(BtnModeRot, MeasureMode == "RotatedRect");
+
+            var extra = ShowAllTools ? Visibility.Visible : Visibility.Collapsed;
+            BtnModeLine.Visibility = extra;
+            BtnModeCircle.Visibility = extra;
+            BtnModePoint.Visibility = extra;
+            BtnModeRot.Visibility = extra;
         }
 
         private void OnRotateHandleDown(object sender, MouseButtonEventArgs e)
@@ -749,6 +881,19 @@ namespace NoCodeVision.Views.Controls
         }
 
         #endregion
+
+        /// <summary>手绘完一圈：外接框写回 RoiX/Y/W/H，方便别的算子按矩形用。</summary>
+        private void UpdateRectFromPoints(IReadOnlyList<Point> pts)
+        {
+            if (ImagePixelWidth <= 0 || ImagePixelHeight <= 0 || pts.Count == 0) return;
+            double x0 = pts.Min(p => p.X), y0 = pts.Min(p => p.Y);
+            double x1 = pts.Max(p => p.X), y1 = pts.Max(p => p.Y);
+            x0 = Math.Max(0, Math.Min(x0, ImagePixelWidth - 1));
+            y0 = Math.Max(0, Math.Min(y0, ImagePixelHeight - 1));
+            x1 = Math.Max(x0 + 1, Math.Min(x1, ImagePixelWidth));
+            y1 = Math.Max(y0 + 1, Math.Min(y1, ImagePixelHeight));
+            RoiX = x0; RoiY = y0; RoiW = x1 - x0; RoiH = y1 - y0;
+        }
 
         private void UpdateRoiFromPoint(Point a, Point b)
         {
