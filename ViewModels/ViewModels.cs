@@ -4331,6 +4331,10 @@ public class FlowViewModel : ViewModelBase
 
     public bool SelectedOperatorUsesRoi => OperatorCatalog.Find(_selectedStep?.StepType)?.UsesRoi == true;
 
+    /// <summary>「要看哪一块」这块要不要显示：图里找图案有自己的框选面板，画ROI用的是模板坐标，都不用它。</summary>
+    public bool SelectedOperatorShowsRoiBlock => SelectedOperatorUsesRoi
+        && _selectedStep?.StepType is not ("TemplateMatch" or "RoiByMatch");
+
     /// <summary>面板顶部那句「操作顺序：1 …  → 2 …」，让新手知道先动哪一项。</summary>
     public string SelectedOperatorOrderText => OperatorCatalog.Find(_selectedStep?.StepType)?.OrderLine ?? "";
 
@@ -4382,6 +4386,7 @@ public class FlowViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedOperatorName));
         OnPropertyChanged(nameof(SelectedOperatorDesc));
         OnPropertyChanged(nameof(SelectedOperatorUsesRoi));
+        OnPropertyChanged(nameof(SelectedOperatorShowsRoiBlock));
         OnPropertyChanged(nameof(SelectedOperatorOrderText));
         OnPropertyChanged(nameof(SelectedBlockRoiNo));
         OnPropertyChanged(nameof(SelectedBlockGoldenNo));
@@ -4535,6 +4540,13 @@ public class FlowViewModel : ViewModelBase
     private void SelectedStep_PropertyChanged(object? sender, PropertyChangedEventArgs e)
 
     {
+
+        // 画ROI(跟随定位)：改了模板坐标就立刻重画预览，能直接看到框在模板图上的位置
+        if (_selectedStep?.StepType == "RoiByMatch"
+            && e.PropertyName is nameof(VisionFlowStep.Number1) or nameof(VisionFlowStep.Number2)
+                or nameof(VisionFlowStep.Number3) or nameof(VisionFlowStep.Number4)
+                or nameof(VisionFlowStep.CompareSource))
+            LoadTemplatePreview(_selectedStep);
 
         if (e.PropertyName is nameof(VisionFlowStep.MatchMode)
 
@@ -5670,9 +5682,9 @@ public class FlowViewModel : ViewModelBase
 
 
 
-    private BitmapImage? _templatePreviewSource;
+    private BitmapSource? _templatePreviewSource;
 
-    public BitmapImage? TemplatePreviewSource { get => _templatePreviewSource; set => SetField(ref _templatePreviewSource, value); }
+    public BitmapSource? TemplatePreviewSource { get => _templatePreviewSource; set => SetField(ref _templatePreviewSource, value); }
 
 
 
@@ -7810,6 +7822,12 @@ public class FlowViewModel : ViewModelBase
 
     {
 
+        if (step != null && step.StepType == "RoiByMatch")
+        {
+            LoadRoiByMatchPreview(step);
+            return;
+        }
+
         if (step == null || step.StepType != "TemplateMatch"
 
             || string.IsNullOrWhiteSpace(step.TemplateFile) || !File.Exists(step.TemplateFile))
@@ -7856,6 +7874,65 @@ public class FlowViewModel : ViewModelBase
 
         }
 
+    }
+
+
+
+    /// <summary>
+    /// 画ROI(跟随定位) 的预览：把「第N步」的模板图画出来，并把 Number1~4 的框叠在上面。
+    /// 这个算子不用在当前图上画框——ROI 是模板图上的一块，跟着定位走。
+    /// </summary>
+    private void LoadRoiByMatchPreview(VisionFlowStep step)
+    {
+        int srcIdx = 0;
+        var m = System.Text.RegularExpressions.Regex.Match(step.CompareSource ?? "", @"第\s*(\d+)\s*步");
+        if (m.Success) int.TryParse(m.Groups[1].Value, out srcIdx);
+
+        var srcStep = srcIdx > 0
+            ? _selectedFlow?.Steps.FirstOrDefault(x => x.Index == srcIdx)
+            : null;
+
+        var tplPath = srcStep == null ? "" : Helpers.AppPaths.ResolvePath(srcStep.TemplateFile);
+
+        if (string.IsNullOrWhiteSpace(tplPath) || !File.Exists(tplPath))
+        {
+            TemplatePreviewSource = null;
+            TemplatePreviewInfo = srcStep == null
+                ? "先选「用第几步定位」"
+                : $"第{srcIdx}步还没有模板图";
+            return;
+        }
+
+        try
+        {
+            using var img = Cv2.ImRead(tplPath, ImreadModes.Color);
+            if (img.Empty())
+            {
+                TemplatePreviewSource = null;
+                TemplatePreviewInfo = "模板图读不出来";
+                return;
+            }
+
+            int rx = Math.Clamp((int)Math.Round(step.Number1), 0, Math.Max(0, img.Width - 2));
+            int ry = Math.Clamp((int)Math.Round(step.Number2), 0, Math.Max(0, img.Height - 2));
+            int rw = Math.Clamp((int)Math.Round(step.Number3), 2, Math.Max(2, img.Width - rx));
+            int rh = Math.Clamp((int)Math.Round(step.Number4), 2, Math.Max(2, img.Height - ry));
+
+            var rect = new Rect(rx, ry, rw, rh);
+            var orange = new Scalar(0, 140, 255);
+            Cv2.Rectangle(img, rect, orange, 2);
+            Cv2.PutText(img, $"ROI {rw}x{rh}", new Point(rx, Math.Max(14, ry - 6)),
+                HersheyFonts.HersheyPlain, 0.8, orange, 1, LineTypes.AntiAlias);
+
+            TemplatePreviewSource = MatToBitmapSource(img);
+            TemplatePreviewInfo = $"模板图上框的是：X{rx}  Y{ry}  宽{rw}  高{rh}（跟着定位走）";
+        }
+
+        catch
+        {
+            TemplatePreviewSource = null;
+            TemplatePreviewInfo = "模板读取失败";
+        }
     }
 
 

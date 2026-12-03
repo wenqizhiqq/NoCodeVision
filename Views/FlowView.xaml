@@ -471,7 +471,7 @@
                             </StackPanel>
                         </Border>
                         <!-- 视觉类算子：框出要看的那一块，并指定结果写进哪个变量 -->
-                        <StackPanel Visibility="{Binding SelectedOperatorUsesRoi, Converter={StaticResource KindVis}, ConverterParameter=True}">
+                        <StackPanel Visibility="{Binding SelectedOperatorShowsRoiBlock, Converter={StaticResource KindVis}, ConverterParameter=True}">
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <StackPanel Orientation="Horizontal" Margin="14,6,14,4">
                                 <Border Style="{StaticResource OpBadge}">
@@ -580,6 +580,47 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <!-- 画ROI(跟随定位)：ROI 是「模板图上」的一块，这里直接画出来 -->
+                        <StackPanel Visibility="{Binding SelectedStep.StepType, Converter={StaticResource KindVis}, ConverterParameter=RoiByMatch}">
+                            <Rectangle Style="{StaticResource AppleDivider}" />
+                            <Border Style="{StaticResource AppleGuideCard}" Margin="12,6,12,8">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📐 画ROI(跟随定位)" /> — 框住模板图上的哪一块</TextBlock>
+                                    <TextBlock Style="{StaticResource AppleGuideText}" Text="这里不用在当前图上画框。ROI 指的是下面「模板上 X/Y/宽/高」在模板图上的位置；工件平移/旋转后，运行时会自动把它换算到当前图上（橙色框）。" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="模板图上框住的位置（改了下面的数，这张图会跟着变）" Margin="16,0,16,4" TextWrapping="Wrap" />
+                            <Border Margin="16,0,16,4" Background="{StaticResource PreviewBgBrush}" CornerRadius="10" ClipToBounds="True">
+                                <Grid>
+                                    <TextBlock Text="还没有模板&#x0a;先在第2步选模板图" Foreground="#8E8E93" FontSize="11" TextAlignment="Center"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TemplatePreviewSource}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Image Source="{Binding TemplatePreviewSource}" MaxHeight="220" Stretch="Uniform" Margin="6">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding TemplatePreviewSource}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                    </Image>
+                                </Grid>
+                            </Border>
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding TemplatePreviewInfo}" Margin="16,0,16,8" TextWrapping="Wrap" />
+                        </StackPanel>
                         <!-- 跳转 / 跳转到：落点解析 + 被谁调用 -->
                         <StackPanel Visibility="{Binding SelectedStep.StepType, Converter={StaticResource KindVis}, ConverterParameter='Jump,JumpTo'}">
                             <Rectangle Style="{StaticResource AppleDivider}" />
