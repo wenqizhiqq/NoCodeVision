@@ -25,12 +25,12 @@ namespace NoCodeVision.Views
         // 智能插入目录：对齐 NoCodeVision 实际 Lua API（vision / plc / 流程 / math / print）
         private readonly List<ApiCat> _apiCatalog = new()
         {
-            new ApiCat { Name = "视觉 vision", Items = new() {
+            new ApiCat { Name = "视觉（vision）", Items = new() {
                 new ApiItem { Name = "采集图像 grab()", Snippet = "vision.grab()" },
                 new ApiItem { Name = "模板匹配 match()", Snippet = "vision.match(\"tpl_A.png\")" },
                 new ApiItem { Name = "查找 find()", Snippet = "vision.find(\"tpl_A.png\")" },
             }},
-            new ApiCat { Name = "运控 plc", Items = new() {
+            new ApiCat { Name = "输出到 PLC（plc）", Items = new() {
                 new ApiItem { Name = "写 PLC write()", Snippet = "plc.write(200, 1)" },
                 new ApiItem { Name = "读 PLC read()", Snippet = "plc.read(200)" },
             }},

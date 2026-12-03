@@ -18,7 +18,7 @@
                 ClipToBounds="True">
             <Grid>
                 <TextBlock x:Name="PlaceholderText"
-                           Text="📷 图像预览\n拖拽绘制 ROI"
+                           Text="📷 图像预览\n按住鼠标拖一个框（框住要看的区域）"
                            TextAlignment="Center"
                            Foreground="#8E8E93"
                            FontSize="14"

@@ -163,17 +163,17 @@
         </Grid.ColumnDefinitions>
 
         <!-- 左侧：流程方案列表 -->
-        <ctrl:AppleMasterList Grid.Column="0" Header="流程方案" HeaderIcon="🔀"
+        <ctrl:AppleMasterList Grid.Column="0" Header="流程列表" HeaderIcon="🔀"
                               ItemsSource="{Binding Flows}" SelectedItem="{Binding SelectedFlow}"
                               AddCommand="{Binding AddFlowCmd}" DeleteCommand="{Binding DeleteFlowCmd}"
-                              AddText="添加逻辑视觉"
+                              AddText="加视觉流程"
                               ItemTemplate="{StaticResource FlowItemTemplate}">
             <ctrl:MasterListBehaviors.FooterContent>
                 <WrapPanel Margin="8,0,0,0">
-                    <Button Style="{StaticResource AppleBtn}" Content="📝 添加脚本流程" Command="{Binding AddScriptFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource AppleBtn}" Content="📝 加脚本流程" Command="{Binding AddScriptFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
                     <Button Style="{StaticResource AppleBtnSecondary}" Content="✏️ 重命名" Command="{Binding RenameFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
-                    <Button Style="{StaticResource AppleBtn}" Content="🕹 添加运控" Command="{Binding AddMotionFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
-                    <Button Style="{StaticResource AppleBtn}" Content="🕸 添加节点图" Command="{Binding AddNodeGraphFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource AppleBtn}" Content="🕹 加机械动作流程" Command="{Binding AddMotionFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
+                    <Button Style="{StaticResource AppleBtn}" Content="🕸 加连线流程图（节点图）" Command="{Binding AddNodeGraphFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />
                     <!--<Button Style="{StaticResource AppleBtn}" Content="🖼 添加视觉流程" Command="{Binding AddVisualFlowCmd}" VerticalAlignment="Center" Margin="0,0,8,8" />-->
                 </WrapPanel>
             </ctrl:MasterListBehaviors.FooterContent>
@@ -340,11 +340,11 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="70" SharedSizeGroup="StepColTime" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="功能" Style="{StaticResource AppleSubLabel}" Margin="14,0,4,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center"
-                                   ToolTip="第几步 + 用的哪个算子" />
-                        <TextBlock Grid.Column="1" Text="当前值" Style="{StaticResource AppleSubLabel}" Margin="10,0,4,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center"
+                        <TextBlock Grid.Column="0" Text="这一步做什么" Style="{StaticResource AppleSubLabel}" Margin="14,0,4,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center"
+                                   ToolTip="第几步 + 用的是哪个功能" />
+                        <TextBlock Grid.Column="1" Text="跑出来的结果" Style="{StaticResource AppleSubLabel}" Margin="10,0,4,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center"
                                    ToolTip="这一步跑完的结果（长了会换行）；下面那行是状态和参数" />
-                        <TextBlock Grid.Column="2" Text="耗时" Style="{StaticResource AppleSubLabel}" Margin="10,0,14,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="用了多久" Style="{StaticResource AppleSubLabel}" Margin="10,0,14,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center" HorizontalAlignment="Right" />
                     </Grid>
                     <ListBox Grid.Row="1" ItemsSource="{Binding SelectedFlow.Steps}" SelectedItem="{Binding SelectedStep}"
                              Style="{StaticResource AppleListBox}" ItemTemplate="{StaticResource StepItemTemplate}"
@@ -363,7 +363,7 @@
                             Visibility="{Binding SelectedFlow, Converter={StaticResource NullToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
                             <TextBlock Text="📋 还没有选中流程" Style="{StaticResource AppleLabel}" FontSize="14" HorizontalAlignment="Center" />
-                            <TextBlock Text="左侧点「添加逻辑视觉」新建一个视觉流程，或选中已有流程开始编辑。"
+                            <TextBlock Text="左侧点「加视觉流程（一步步来）」新建一道，或选中已有的开始改。"
                                        Style="{StaticResource AppleSubLabel}" TextWrapping="Wrap" HorizontalAlignment="Center"
                                        Margin="0,6,0,0" MaxWidth="340" />
                         </StackPanel>
@@ -374,7 +374,7 @@
                             Visibility="{Binding SelectedFlow, Converter={StaticResource FlowEmptyToVisibilityConverter}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24">
                             <TextBlock Text="➕ 这个流程还没有步骤" Style="{StaticResource AppleLabel}" FontSize="14" HorizontalAlignment="Center" />
-                            <TextBlock Text="点上方「➕ 添加」，先选分类再点算子，点一个加一步。"
+                            <TextBlock Text="点上方「➕ 添加」，先选分类，再点要的功能，点一个加一步。"
                                        Style="{StaticResource AppleSubLabel}" TextWrapping="Wrap" HorizontalAlignment="Center"
                                        Margin="0,6,0,0" MaxWidth="340" />
                         </StackPanel>
@@ -517,7 +517,7 @@
                                 <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                     <TextBlock Style="{StaticResource OpBadgeText}" Text="{Binding SelectedBlockGoldenNo}" />
                                 </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="标准图" Width="70" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="标准图" Width="70" ToolTip="一张没问题的好件照片，用来和被测件对比" />
                                 <Button Style="{StaticResource AppleBtn}" Content="📂 选标准图" Command="{Binding PickGoldenImageCmd}" DockPanel.Dock="Right" Margin="8,0,0,0" />
                                 <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding SelectedStep.TemplateFile, Converter={StaticResource BinPath}, FallbackValue='还没有选'}"
                                            TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0,8,0"
@@ -585,7 +585,7 @@
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <Border Style="{StaticResource AppleGuideCard}" Margin="12,6,12,8">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📐 画ROI(跟随定位)" /> — 画出要检查的那块区域</TextBlock>
+                                    <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📐 画检查区域（跟着工件走）" /> — 画出要检查的那块区域</TextBlock>
                                     <TextBlock Style="{StaticResource AppleGuideText}" Text="在下面这张模板图上直接画：点「框选」拖一个矩形，或点「手绘」按住左键沿要查的边缘画一圈（松手自动闭合）。运行时会按定位结果把这块区域换算到当前图上（橙色轮廓/框）。" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Border>
@@ -730,7 +730,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="步骤属性" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="这一步的设置" />
                         <TextBlock Style="{StaticResource AppleGuideText}" Text="在中间步骤列表选中一个步骤，这里会显示它的参数；要加新步骤就点上方「➕ 添加」。" TextWrapping="Wrap" Margin="14,0,14,4" />
                     </StackPanel>
                 </Border>
@@ -765,7 +765,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="采集方式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="拍照方式" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding CaptureModes}" SelectedItem="{Binding SelectedStep.CaptureMode, FallbackValue='打开文件'}" />
                             <Button Command="{Binding PickImageCmd}" Margin="12,0,0,0">
@@ -792,7 +792,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="图像源" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="图片从哪来" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="点右边按钮选图片，也可以自己打路径" Text="{Binding SelectedStep.ImageSource, Converter={StaticResource BinPath}, FallbackValue=''}" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -816,7 +816,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="曝光(us)（越大越亮）" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="曝光(微秒)（数字越大越亮）" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.Exposure, FallbackValue=8000}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -856,11 +856,11 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                    <TextBlock Text="分辨率宽(px)" Style="{StaticResource AppleSubLabel}" FontSize="10" />
+                                    <TextBlock Text="画面宽度(像素)" Style="{StaticResource AppleSubLabel}" FontSize="10" />
                                     <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ImageWidth, FallbackValue=2448}" TextAlignment="Left" HorizontalAlignment="Stretch" MinWidth="0" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                    <TextBlock Text="分辨率高(px)" Style="{StaticResource AppleSubLabel}" FontSize="10" />
+                                    <TextBlock Text="画面高度(像素)" Style="{StaticResource AppleSubLabel}" FontSize="10" />
                                     <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ImageHeight, FallbackValue=2048}" TextAlignment="Left" HorizontalAlignment="Stretch" MinWidth="0" />
                                 </StackPanel>
                             </Grid>
@@ -926,7 +926,7 @@
                             </Border>
                                 <CheckBox Content="线扫" DockPanel.Dock="Left" Style="{StaticResource AppleCheckBox}"
                                           IsChecked="{Binding SelectedStep.CameraLineScan, Mode=TwoWay}" ToolTip="线扫相机：靠行频一行一行拍，攒够「每帧行数」拼成一张图" />
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="行频(Hz)（线扫速度）" Margin="16,0,6,0" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="每秒拍几行(Hz)（线扫速度）" Margin="16,0,6,0" />
                                 <TextBox Style="{StaticResource AppleTextField}" Width="80" DockPanel.Dock="Left"
                                          Text="{Binding SelectedStep.CameraLineRate, Mode=TwoWay, FallbackValue=10000}" />
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="每张图拍多少行" Margin="12,0,6,0" />
@@ -1100,7 +1100,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="匹配模式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用哪种方式找" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="130"
                                       ItemsSource="{Binding MatchModes}" SelectedItem="{Binding SelectedStep.MatchMode, FallbackValue='灰度匹配'}" />
                         </DockPanel>
@@ -1124,7 +1124,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="60" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="轮廓清晰度(1-254)" VerticalAlignment="Center" ToolTip="按外形找图的严格程度，范围 1~254，越大越只看轮廓" />
+                                    <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="按外形找的严格程度(1-254)" VerticalAlignment="Center" ToolTip="按外形找图的严格程度，范围 1~254，越大越只看轮廓" />
                                     <Slider Grid.Column="1" Minimum="1" Maximum="254" TickFrequency="1" IsSnapToTickEnabled="True"
                                             Value="{Binding SelectedStep.ContourThreshold}" VerticalAlignment="Center" Margin="8,0" />
                                     <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ContourThreshold, FallbackValue=30}" />
@@ -1136,7 +1136,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="60" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="轮廓模糊(0-12)" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="外形容差(0-12)" VerticalAlignment="Center" />
                                     <Slider Grid.Column="1" Minimum="0" Maximum="12" TickFrequency="0.5" IsSnapToTickEnabled="True"
                                             Value="{Binding SelectedStep.ContourBlur}" VerticalAlignment="Center" Margin="8,0" />
                                     <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ContourBlur, FallbackValue=1.0, StringFormat={}{0:0.##}}" />
@@ -1150,7 +1150,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="缩小几层去找" VerticalAlignment="Center" ToolTip="找图的快慢折中：层数多找得快但可能漏找，一般 3~5 层" />
+                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="缩小几层去找（金字塔）" VerticalAlignment="Center" ToolTip="找图的快慢折中：层数多找得快但可能漏找，一般 3~5 层" />
                             <Slider Grid.Column="1" Minimum="0" Maximum="6" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding SelectedStep.PyramidLevel}" VerticalAlignment="Center" Margin="8,0" />
                             <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.PyramidLevel, FallbackValue=3}" />
@@ -1194,7 +1194,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="重叠率" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="结果允许重叠多少" VerticalAlignment="Center" />
                             <Slider Grid.Column="1" Minimum="0" Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                     Value="{Binding SelectedStep.Overlap}" VerticalAlignment="Center" Margin="8,0" />
                             <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.Overlap, FallbackValue=0.3, StringFormat={}{0:0.##}}" />
@@ -1205,7 +1205,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="最大匹配数" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="最多找几个" VerticalAlignment="Center" />
                             <Slider Grid.Column="1" Minimum="1" Maximum="500" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding SelectedStep.TopN}" VerticalAlignment="Center" Margin="8,0" />
                             <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.TopN, FallbackValue=200}" />
@@ -1238,7 +1238,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="尺度范围" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="允许大小变化" VerticalAlignment="Center" />
                             <Slider Grid.Column="1" Minimum="0" Maximum="0.6" TickFrequency="0.05" IsSnapToTickEnabled="True"
                                     Value="{Binding SelectedStep.ScaleRange}" VerticalAlignment="Center" Margin="8,0" />
                             <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ScaleRange, FallbackValue=0, StringFormat={}{0:0.##}}" />
@@ -1260,7 +1260,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="结果排序" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="结果怎么排" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="130"
                                       ItemsSource="{Binding SortBys}" SelectedItem="{Binding SelectedStep.SortBy, FallbackValue='相似度'}" />
                         </DockPanel>
@@ -1269,7 +1269,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="边缘填充" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="图片边角怎么补" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="130"
                                       ItemsSource="{Binding BorderModes}" SelectedItem="{Binding SelectedStep.BorderMode, FallbackValue='常数填充'}" />
                         </DockPanel>
@@ -1278,7 +1278,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="最小匹配间距(px)" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="两个结果至少隔多远(px)" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.MinDistance, FallbackValue=10}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1286,7 +1286,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                         </Border>
-                            <CheckBox Content="忽略背景（掩膜）"
+                            <CheckBox Content="这块不算背景（遮掉不看）"
                                       IsChecked="{Binding SelectedStep.UseMask, Converter={StaticResource IntToBoolConverter}}"
                                       Style="{StaticResource AppleCheckBox}" />
                         </DockPanel>
@@ -1378,7 +1378,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="标称值" ToolTip="目标理论值，实测值围绕此值判定 OK/NG"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="标准尺寸（标称值）" ToolTip="目标理论值，实测值围绕此值判定 OK/NG"/>
                                 <TextBox DockPanel.Dock="Left" Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.NominalValue, FallbackValue=12.00}" />
                             </DockPanel>
@@ -1387,7 +1387,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="公差(±)" ToolTip="允许偏离标称值的最大范围"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="允许误差(±)" ToolTip="允许偏离标称值的最大范围"/>
                                 <TextBox DockPanel.Dock="Left" Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.Tolerance, FallbackValue=0.05}" />
                             </DockPanel>
@@ -1405,7 +1405,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="小数位" ToolTip="测量结果保留的小数位数"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="保留几位小数" ToolTip="测量结果保留的小数位数"/>
                                 <TextBox DockPanel.Dock="Left" Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.Decimals, FallbackValue=3}" />
                             </DockPanel>
@@ -1425,7 +1425,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="7" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="取点数量" ToolTip="边缘搜索时沿轮廓采集的测量点数，越多越稳定但越慢"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="取几个点" ToolTip="边缘搜索时沿轮廓采集的测量点数，越多越稳定但越慢"/>
                                 <TextBox DockPanel.Dock="Left" Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.CaliperCount, FallbackValue=20}" />
                             </DockPanel>
@@ -1443,7 +1443,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="9" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="边缘明显程度" ToolTip="判定边缘的最小灰度差，越小越灵敏"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="边要多明显才算" ToolTip="判定边缘的最小灰度差，越小越灵敏"/>
                                 <TextBox DockPanel.Dock="Left" Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.EdgeThreshold, FallbackValue=20}" />
                             </DockPanel>
@@ -1452,7 +1452,7 @@
                             <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                                 <TextBlock Style="{StaticResource OpBadgeText}" Text="10" />
                             </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="框的位置" ToolTip="感兴趣区域：X/Y 为左上角坐标，W/H 为宽高，可直接在下方图中拖拽绘制"/>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="检测框的位置" ToolTip="感兴趣区域：X/Y 为左上角坐标，W/H 为宽高，可直接在下方图中拖拽绘制"/>
                                 <UniformGrid Columns="4" Width="130">
                                     <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiX, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
                                     <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiY, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
@@ -1511,7 +1511,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="条件表达式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="判断条件（比如 score &gt;= 0.85）" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.LogicExpression, FallbackValue='score >= 0.85'}" Width="180" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1519,7 +1519,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="True 分支" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="成立时走哪步" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="Pass" Width="80" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1527,7 +1527,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="False 分支" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="不成立时走哪步" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="NG" Width="80" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1535,7 +1535,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="比较变量" ToolTip="拿这一步的结果和哪个变量做比较" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="拿哪个结果来比" ToolTip="拿这一步的结果和哪个变量做比较" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="变量名，比如 score" Text="{Binding SelectedStep.CompareVar, FallbackValue='score'}" Width="120" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1543,7 +1543,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="比较来源" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="结果来自哪一步" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding CompareSources}" SelectedItem="{Binding SelectedStep.CompareSource, FallbackValue='匹配分数'}" />
                         </DockPanel>
@@ -1582,7 +1582,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="输出地址" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="写到哪个地址" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.OutputAddress, FallbackValue='PLC_D200'}" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1590,7 +1590,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="输出值" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="写什么值" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.OutputValue, FallbackValue=1}" Width="80" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1598,7 +1598,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="输出类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="写到哪里" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding OutputTypes}" SelectedItem="{Binding SelectedStep.OutputType, FallbackValue='PLC'}" />
                         </DockPanel>
@@ -1607,7 +1607,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="数据类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="按什么格式写" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedStep.DataType, FallbackValue='整数'}" />
                         </DockPanel>
@@ -1616,7 +1616,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="什么时候报" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="什么时候发" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding OutputTriggers}" SelectedItem="{Binding SelectedStep.Trigger, FallbackValue='立即'}" />
                         </DockPanel>
@@ -1625,7 +1625,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="6" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="失败处理" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="发不出去怎么办" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding OnFails}" SelectedItem="{Binding SelectedStep.OnFail, FallbackValue='忽略'}" />
                         </DockPanel>
@@ -1634,7 +1634,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="7" />
                         </Border>
-                            <CheckBox Content="写后读校验"
+                            <CheckBox Content="写完再读回来核对"
                                       IsChecked="{Binding SelectedStep.Verify, Converter={StaticResource IntToBoolConverter}}"
                                       Style="{StaticResource AppleCheckBox}" />
                         </DockPanel>
@@ -1836,7 +1836,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="运动类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="怎么动" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="150"
                                       ItemsSource="{Binding MoveTypes}" SelectedItem="{Binding SelectedStep.MoveType, FallbackValue='绝对运动'}" />
                         </DockPanel>
@@ -1845,7 +1845,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="运动模式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="动作方式" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="150"
                                       ItemsSource="{Binding MoveModes}" SelectedItem="{Binding SelectedStep.MoveMode, FallbackValue='点位运动'}" />
                         </DockPanel>
@@ -1904,7 +1904,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="到位超时(ms)" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="最多等它到位多久(ms)" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.InPosTimeout, FallbackValue=5000}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -1912,7 +1912,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                         </Border>
-                            <CheckBox Content="伺服使能"
+                            <CheckBox Content="给电机上电（伺服使能）"
                                       IsChecked="{Binding SelectedStep.ServoOn, Converter={StaticResource IntToBoolConverter}}"
                                       Style="{StaticResource AppleCheckBox}" />
                         </DockPanel>
@@ -1943,7 +1943,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="IO 类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="哪种开关量" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding IoTypes}" SelectedItem="{Binding SelectedStep.IoType, FallbackValue='输出'}" />
                         </DockPanel>
@@ -1952,7 +1952,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="IO 通道" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="哪个通道" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140" IsEditable="True"
                                       ItemsSource="{Binding IoChannels}" SelectedItem="{Binding SelectedStep.IoChannel, FallbackValue='DO_0'}" />
                         </DockPanel>
@@ -1961,7 +1961,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="输出值" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="写什么值" />
                             <CheckBox Content="开"
                                       IsChecked="{Binding SelectedStep.IoValue, Converter={StaticResource IntToBoolConverter}}"
                                       Style="{StaticResource AppleCheckBox}" />
@@ -2002,7 +2002,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="气缸名称" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="气缸名字" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.CylName, FallbackValue='气缸1'}" Width="140" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2019,7 +2019,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="到位传感器" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="伸到位信号" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.SensorIn, FallbackValue='IN_0'}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2027,7 +2027,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="缩回传感器" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="缩回到位信号" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.SensorOut, FallbackValue='IN_1'}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2035,7 +2035,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="5" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="动作超时(ms)" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="最多等多久(ms)" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.CylTimeout, FallbackValue=3000}" Width="100" />
                         </DockPanel>
                     </StackPanel>
@@ -2065,7 +2065,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等待类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等什么" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding WaitTypes}" SelectedItem="{Binding SelectedStep.WaitType, FallbackValue='时间'}" />
                         </DockPanel>
@@ -2074,7 +2074,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等待时间(ms)" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等多少毫秒" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.WaitTime, FallbackValue=1000}" Width="100" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2082,7 +2082,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等待条件" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="等到什么条件" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="等什么条件，比如 signal == 1" Text="{Binding SelectedStep.WaitCondition, FallbackValue='signal == 1'}" />
                         </DockPanel>
                     </StackPanel>
@@ -2112,7 +2112,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="通讯通道" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用哪个通道" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="用「通讯」页建好的通道名" Text="{Binding SelectedStep.CommChannel, FallbackValue='PLC-串口'}" Width="140" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2120,7 +2120,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="指令类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="发什么类型" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding CommCmds}" SelectedItem="{Binding SelectedStep.CommCmd, FallbackValue='发送'}" />
                         </DockPanel>
@@ -2129,7 +2129,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="编码" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="编码方式" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding CommEncodings}" SelectedItem="{Binding SelectedStep.CommEncoding, FallbackValue='ASCII'}" />
                         </DockPanel>
@@ -2138,7 +2138,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="指令内容" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="要发的内容" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="要发出去的内容，比如 M100=1" Text="{Binding SelectedStep.CommContent, FallbackValue='M100=1'}" />
                         </DockPanel>
                     </StackPanel>
@@ -2169,7 +2169,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="检测通道" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="看哪个颜色通道" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding ColorChannels}" SelectedItem="{Binding SelectedStep.ColorChannel, FallbackValue='灰度'}" />
                         </DockPanel>
@@ -2178,7 +2178,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="目标颜色" ToolTip="目标颜色，支持 #RRGGBB" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="要找的颜色" ToolTip="目标颜色，支持 #RRGGBB" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.TargetColor, FallbackValue='#FF0000'}" Width="120" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2188,7 +2188,7 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="60" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="颜色容差" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="0" Style="{StaticResource AppleSubLabel}" Text="颜色差多少还算" VerticalAlignment="Center" />
                             <Slider Grid.Column="1" Minimum="0" Maximum="255" TickFrequency="1" IsSnapToTickEnabled="True"
                                     Value="{Binding SelectedStep.ColorTolerance}" VerticalAlignment="Center" Margin="8,0" />
                             <TextBox Grid.Column="2" Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.ColorTolerance, FallbackValue=30}" />
@@ -2228,7 +2228,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="计数来源" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="怎么数" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding CountSources}" SelectedItem="{Binding SelectedStep.CountSource, FallbackValue='上一步结果'}" />
                         </DockPanel>
@@ -2237,7 +2237,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="框的位置" ToolTip="检测区域：X/Y 左上角，W/H 宽高" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="检测框的位置" ToolTip="检测区域：X/Y 左上角，W/H 宽高" />
                             <UniformGrid Columns="4" Width="200">
                                 <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiX, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
                                 <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiY, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
@@ -2292,7 +2292,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="码类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="码的种类" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding CodeTypes}" SelectedItem="{Binding SelectedStep.CodeType, FallbackValue='QR'}" />
                         </DockPanel>
@@ -2331,7 +2331,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="识别语言" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="认哪种文字" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding OcrLangs}" SelectedItem="{Binding SelectedStep.OcrLang, FallbackValue='数字'}" />
                         </DockPanel>
@@ -2340,7 +2340,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="框的位置" ToolTip="识别区域：X/Y 左上角，W/H 宽高" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="检测框的位置" ToolTip="识别区域：X/Y 左上角，W/H 宽高" />
                             <UniformGrid Columns="4" Width="200">
                                 <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiX, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
                                 <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.RoiY, Mode=TwoWay, FallbackValue=0}" FontSize="11" Padding="4,2" />
@@ -2383,7 +2383,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="条件表达式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="判断条件（比如 score &gt;= 0.85）" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.BranchCondition, FallbackValue='score >= 0.85'}" Width="180" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2391,7 +2391,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="真分支步骤" ToolTip="条件成立时要执行的步骤名" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="成立时跳到哪一步" ToolTip="条件成立时要执行的步骤名" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.BranchTrue, FallbackValue='合格分支'}" Width="140" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2399,7 +2399,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="假分支步骤" ToolTip="条件不成立时要执行的步骤名" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="不成立时跳到哪一步" ToolTip="条件不成立时要执行的步骤名" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.BranchFalse, FallbackValue='不合格分支'}" Width="140" />
                         </DockPanel>
                     </StackPanel>
@@ -2429,7 +2429,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="循环类型" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="怎么重复" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding LoopTypes}" SelectedItem="{Binding SelectedStep.LoopType, FallbackValue='次数'}" />
                         </DockPanel>
@@ -2438,7 +2438,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="循环次数" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="重复几次" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.LoopCount, FallbackValue=3}" Width="80" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2446,7 +2446,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="循环条件" ToolTip="循环类型为「条件」时生效" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="重复到什么时候停" ToolTip="循环类型为「条件」时生效" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.LoopCondition, FallbackValue='i &lt; 10'}" Width="140" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2454,7 +2454,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="循环变量" ToolTip="计数变量名，如 i" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用来计数的变量名" ToolTip="计数变量名，如 i" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="计数器名字，比如 i" Text="{Binding SelectedStep.LoopVar, FallbackValue='i'}" Width="80" />
                         </DockPanel>
                     </StackPanel>
@@ -2484,7 +2484,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="子流程名" ToolTip="左侧流程方案里的流程名称" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="要调用哪道流程" ToolTip="左侧流程方案里的流程名称" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.SubFlowName, FallbackValue=''}" Width="180" />
                         </DockPanel>
                     </StackPanel>
@@ -2514,7 +2514,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="表达式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="算式" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="写算式或数据，比如 a + b * 2" Text="{Binding SelectedStep.CalcExpression, FallbackValue='a + b * 2'}" Width="200" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2552,7 +2552,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="保存格式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="存成什么格式" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding SaveFormats}" SelectedItem="{Binding SelectedStep.SaveFormat, FallbackValue='CSV'}" />
                         </DockPanel>
@@ -2569,7 +2569,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="保存字段" ToolTip="逗号分隔，如 time,score,result" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="要存哪几项" ToolTip="逗号分隔，如 time,score,result" />
                             <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedStep.SaveFields, FallbackValue='time,score,result'}" />
                         </DockPanel>
                     </StackPanel>
@@ -2599,7 +2599,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="1" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="提示内容" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="提醒什么" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="弹给操作员看的一句话" Text="{Binding SelectedStep.NotifyMessage, FallbackValue='检测完成'}" Width="200" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -2607,7 +2607,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="提示方式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="怎么提醒" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding NotifyTypes}" SelectedItem="{Binding SelectedStep.NotifyType, FallbackValue='弹窗'}" />
                         </DockPanel>
@@ -2616,7 +2616,7 @@
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="3" />
                         </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="提示级别" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="提醒级别" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="120"
                                       ItemsSource="{Binding NotifyLevels}" SelectedItem="{Binding SelectedStep.NotifyLevel, FallbackValue='信息'}" />
                         </DockPanel>

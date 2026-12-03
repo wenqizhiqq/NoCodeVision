@@ -31,16 +31,16 @@ public sealed class TcpCommChannel : ICommChannel
         _client = new TcpClient();
         try
         {
-            Log?.Invoke($"[连接] 正在连接 {Host}:{Port} …");
+            Log?.Invoke($"[连接] 正在连 {Host}:{Port} …");
             await _client.ConnectAsync(Host, Port, ct);
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 连接 {Host}:{Port} 失败：{ex.Message}");
+            Log?.Invoke($"[出错] 连不上 {Host}:{Port}：{ex.Message}");
             throw;
         }
         _stream = _client.GetStream();
-        Log?.Invoke($"[连接] 网口已连接 {Host}:{Port}");
+        Log?.Invoke($"[连接] 网口已连上 {Host}:{Port}");
 
         _recvCts = new CancellationTokenSource();
         _ = Task.Run(() => RecvLoop(_recvCts.Token), _recvCts.Token);
@@ -55,7 +55,7 @@ public sealed class TcpCommChannel : ICommChannel
             while (!ct.IsCancellationRequested && _stream.CanRead)
             {
                 var n = await _stream.ReadAsync(buf, 0, buf.Length, ct);
-                if (n == 0) { Log?.Invoke("[断开] 远端关闭连接"); break; }
+                if (n == 0) { Log?.Invoke("[断开] 对方把连接断开了"); break; }
                 var text = Encoding.UTF8.GetString(buf, 0, n);
                 DataReceived?.Invoke(text);
             }
@@ -63,7 +63,7 @@ public sealed class TcpCommChannel : ICommChannel
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 网口读取异常：{ex.Message}");
+            Log?.Invoke($"[出错] 读网口出错：{ex.Message}");
         }
     }
 
@@ -71,7 +71,7 @@ public sealed class TcpCommChannel : ICommChannel
     {
         if (_stream == null || !_client?.Connected == true)
         {
-            Log?.Invoke("[错误] 通道未打开，无法发送");
+            Log?.Invoke("[出错] 还没连上，发不出去");
             return;
         }
         var payload = text.EndsWith("\r\n") || text.EndsWith("\n") ? text : text + "\r\n";
@@ -83,7 +83,7 @@ public sealed class TcpCommChannel : ICommChannel
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 发送失败：{ex.Message}");
+            Log?.Invoke($"[出错] 没发出去：{ex.Message}");
         }
     }
 
@@ -95,7 +95,7 @@ public sealed class TcpCommChannel : ICommChannel
         try { _stream?.Close(); } catch { }
         try { _client?.Close(); } catch { }
         _client = null;
-        Log?.Invoke("[断开] 已关闭网口");
+        Log?.Invoke("[断开] 网口已经关掉了");
         await Task.CompletedTask;
     }
 

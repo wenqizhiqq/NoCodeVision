@@ -583,7 +583,7 @@
 
                         <StackPanel>
 
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="拍照与触发 / 往外发" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="拍照时机 / 结果往哪发" />
 
                             <Grid Style="{StaticResource CompactRow}">
 
@@ -595,7 +595,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="采集源" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="图片从哪来" />
 
                                 <ComboBox Grid.Column="1" Style="{StaticResource CompactCombo}"
 
@@ -649,7 +649,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="检测后外发" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="查完把结果发出去" />
 
                                 <CheckBox Grid.Column="1" Style="{StaticResource AppleToggle}" IsChecked="{Binding SelectedProject.SendResultToExternal}" HorizontalAlignment="Left" />
 
@@ -667,7 +667,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="外发通道" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="从哪个通道发" />
 
                                 <ComboBox Grid.Column="1" Style="{StaticResource CompactCombo}"
 
@@ -697,7 +697,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="外发地址" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="发到哪个地址" />
 
                                 <TextBox Grid.Column="1" Style="{StaticResource CompactInput}" Text="{Binding SelectedProject.ExternalTarget, UpdateSourceTrigger=PropertyChanged}" />
 
@@ -781,7 +781,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="最大备份数" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="最多留几份备份" />
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
 
@@ -805,7 +805,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="结果保留" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="结果留几天" />
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
 
@@ -883,7 +883,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="撤销步数" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="能撤销几步" />
 
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
 
@@ -907,7 +907,7 @@
 
                                 </Grid.ColumnDefinitions>
 
-                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="允许远程" />
+                                <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="允许远程协助" />
 
                                 <CheckBox Grid.Column="1" Style="{StaticResource AppleToggle}" IsChecked="{Binding SelectedProject.AllowRemote}" HorizontalAlignment="Left" />
 

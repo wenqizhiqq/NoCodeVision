@@ -56,7 +56,7 @@ namespace NoCodeVision.ViewModels
                 {
                     DefectOverlayImage = null;
                     DefectResults.Clear();
-                    DefectSummaryText = "请先运行检测";
+                    DefectSummaryText = "先点「运行检测」";
                 }
             }
         }
@@ -120,13 +120,13 @@ namespace NoCodeVision.ViewModels
         public ObservableCollection<OverlayItem> Overlays { get; } = new();
 
         public string StatusText { get => _statusText; set => SetField(ref _statusText, value); }
-        private string _statusText = "请加载源图像并框选模板区域";
+        private string _statusText = "先点「加载图片」，再在图上框出要当模板的那块";
         public double LastMatchMs { get => _lastMatchMs; set => SetField(ref _lastMatchMs, value); }
         private double _lastMatchMs;
         public double LastDefectMs { get => _lastDefectMs; set => SetField(ref _lastDefectMs, value); }
         private double _lastDefectMs;
         public string DefectSummaryText { get => _defectSummaryText; set => SetField(ref _defectSummaryText, value); }
-        private string _defectSummaryText = "请先运行检测";
+        private string _defectSummaryText = "先点「运行检测」";
 
         public ICommand LoadImageCmd { get; }
         public ICommand RunCmd { get; }
@@ -158,7 +158,7 @@ namespace NoCodeVision.ViewModels
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
                 Filter = "图像|*.bmp;*.png;*.jpg;*.jpeg;*.tif;*.tiff",
-                Title = "选择源图像"
+                Title = "选一张要检查的图"
             };
             if (dlg.ShowDialog() != true) return;
             try
@@ -167,10 +167,10 @@ namespace NoCodeVision.ViewModels
                 _lastResults = null;
                 DefectResults.Clear();
                 DefectOverlayImage = null;
-                DefectSummaryText = "请先运行检测";
+                DefectSummaryText = "先点「运行检测」";
                 DisplayImage = new BitmapImage(new Uri(dlg.FileName));
                 HasImage = true;
-                StatusText = $"已加载：{System.IO.Path.GetFileName(dlg.FileName)}";
+                StatusText = $"已经打开：{System.IO.Path.GetFileName(dlg.FileName)}";
             }
             catch (Exception ex)
             {
@@ -240,15 +240,15 @@ namespace NoCodeVision.ViewModels
                         });
                     }
                     DefectSummaryText = defects.Count == 0
-                        ? "未发现缺陷"
-                        : $"发现 {defects.Count} 处缺陷（耗时 {LastDefectMs:F1} ms）";
+                        ? "没发现瑕疵"
+                        : $"发现 {defects.Count} 处瑕疵（用了 {LastDefectMs:F1} 毫秒）";
                     DefectOverlayImage = BuildDefectOverlay();
-                    StatusText = $"匹配 {results.Count} 个，缺陷 {defects.Count} 个；匹配 {LastMatchMs:F1}ms，缺陷 {LastDefectMs:F1}ms";
+                    StatusText = $"找到 {results.Count} 个图案、{defects.Count} 处瑕疵；找图案 {LastMatchMs:F1} 毫秒，查瑕疵 {LastDefectMs:F1} 毫秒";
                 }
                 else
                 {
                     DefectOverlayImage = null;
-                    StatusText = $"匹配 {results.Count} 个，耗时 {LastMatchMs:F1} ms";
+                    StatusText = $"找到 {results.Count} 个图案，用了 {LastMatchMs:F1} 毫秒";
                 }
             }
             catch (Exception ex)
@@ -263,7 +263,7 @@ namespace NoCodeVision.ViewModels
             DefectResults.Clear();
             Overlays.Clear();
             DefectOverlayImage = null;
-            StatusText = "已清空结果";
+            StatusText = "结果已清空";
         }
 
         /// <summary>参数改动 1 秒后自动重检缺陷（仅复用已缓存的匹配结果，不再重新匹配）。</summary>
@@ -320,14 +320,14 @@ namespace NoCodeVision.ViewModels
                     });
                 }
                 DefectSummaryText = defects.Count == 0
-                    ? "未发现缺陷"
-                    : $"发现 {defects.Count} 处缺陷（耗时 {LastDefectMs:F1} ms）";
+                    ? "没发现瑕疵"
+                    : $"发现 {defects.Count} 处瑕疵（用了 {LastDefectMs:F1} 毫秒）";
                 DefectOverlayImage = BuildDefectOverlay();
-                StatusText = $"参数刷新：匹配 {_lastResults.Count} 个，缺陷 {defects.Count} 个；缺陷 {LastDefectMs:F1}ms";
+                StatusText = $"参数已更新：找到 {_lastResults.Count} 个图案、{defects.Count} 处瑕疵；查瑕疵 {LastDefectMs:F1} 毫秒";
             }
             catch (Exception ex)
             {
-                StatusText = "重检失败：" + ex.Message;
+                StatusText = "重新检查失败：" + ex.Message;
             }
         }
 
@@ -582,10 +582,10 @@ namespace NoCodeVision.ViewModels
             var uiDisp = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             Axes = new ObservableCollection<MotionRow>
             {
-                new() { Name = "X 轴", Status = "使能", Value = 12.34, Unit = "mm", Enabled = true },
-                new() { Name = "Y 轴", Status = "使能", Value = -3.10, Unit = "mm", Enabled = true },
-                new() { Name = "Z 轴", Status = "禁用", Value = 0.00, Unit = "mm", Enabled = false },
-                new() { Name = "A 轴", Status = "使能", Value = 45.0, Unit = "°", Enabled = true },
+                new() { Name = "X 轴", Status = "已给电", Value = 12.34, Unit = "mm", Enabled = true },
+                new() { Name = "Y 轴", Status = "已给电", Value = -3.10, Unit = "mm", Enabled = true },
+                new() { Name = "Z 轴", Status = "已断电", Value = 0.00, Unit = "mm", Enabled = false },
+                new() { Name = "A 轴", Status = "已给电", Value = 45.0, Unit = "°", Enabled = true },
                 new() { Name = "B 轴", Status = "报警", Value = 0.00, Unit = "°", Enabled = false },
             };
 
@@ -658,7 +658,7 @@ namespace NoCodeVision.ViewModels
             {
                 switch (SelectedTab)
                 {
-                    case "轴": Axes.Add(new MotionRow { Name = string.IsNullOrWhiteSpace(NewItemName) ? $"轴_{Axes.Count + 1}" : NewItemName, Status = "禁用", Value = 0, Unit = "mm", Enabled = false }); break;
+                    case "轴": Axes.Add(new MotionRow { Name = string.IsNullOrWhiteSpace(NewItemName) ? $"轴_{Axes.Count + 1}" : NewItemName, Status = "已断电", Value = 0, Unit = "mm", Enabled = false }); break;
                     case "IO": IoPoints.Add(new MotionRow { Name = string.IsNullOrWhiteSpace(NewItemName) ? $"IO_{IoPoints.Count + 1}" : NewItemName, Address = "0.0", Type = "输入", Status = "OFF" }); break;
                     case "气缸": Cylinders.Add(new MotionRow { Name = string.IsNullOrWhiteSpace(NewItemName) ? $"气缸_{Cylinders.Count + 1}" : NewItemName, Status = "缩回", Action = "伸出" }); break;
                     case "轴点位表": PointTables.Add(new PointTableGroup { Name = string.IsNullOrWhiteSpace(NewItemName) ? $"点位表_{PointTables.Count + 1}" : NewItemName }); break;
@@ -802,7 +802,7 @@ namespace NoCodeVision.ViewModels
             {
                 HardwareManager.Instance.Motion.EnableAxis(SelectedAxis.Name, true);
                 SelectedAxis.Enabled = true;
-                SelectedAxis.Status = "使能";
+                SelectedAxis.Status = "已给电";
                 SelectedAxis.Value = 0;
                 OnPropertyChanged(nameof(Axes));
             }
@@ -815,7 +815,7 @@ namespace NoCodeVision.ViewModels
             {
                 SelectedAxis.Enabled = !SelectedAxis.Enabled;
                 HardwareManager.Instance.Motion.EnableAxis(SelectedAxis.Name, SelectedAxis.Enabled);
-                SelectedAxis.Status = SelectedAxis.Enabled ? "使能" : "禁用";
+                SelectedAxis.Status = SelectedAxis.Enabled ? "已给电" : "已断电";
                 OnPropertyChanged(nameof(Axes));
             }
             catch { }

@@ -78,12 +78,12 @@
             </StackPanel>
 
             <!-- 占位提示 -->
-            <TextBlock x:Name="Placeholder" Text="点击「加载图片」选择源图像" Foreground="#8E8E93" FontSize="14"
+            <TextBlock x:Name="Placeholder" Text="点「加载图片」，选一张要检查的图" Foreground="#8E8E93" FontSize="14"
                        HorizontalAlignment="Center" VerticalAlignment="Center" />
 
             <!-- 右下角：自适应/复位视图图标按钮 -->
             <Button x:Name="FitViewBtn" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10"
-                    Width="30" Height="30" Cursor="Hand" ToolTip="复位视图（自适应）"
+                    Width="30" Height="30" Cursor="Hand" ToolTip="让图片缩回刚好铺满窗口"
                     Click="OnFitViewClick">
                 <Button.Style>
                     <Style TargetType="Button">
@@ -111,11 +111,11 @@
             <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10"
                     Background="#1C1C22" Opacity="0.82" CornerRadius="8" Padding="8,5">
                 <StackPanel>
-                    <TextBlock Text="左键：绘制（框选 / 手绘轮廓 / 线段 / 圆 / 点 / 旋转矩形）" Foreground="White" FontSize="11" />
-                    <TextBlock Text="手绘：按住左键沿要查的边缘画一圈，松手自动闭合" Foreground="White" FontSize="11" />
-                    <TextBlock Text="旋转矩形：先拖出矩形，再拖绿色手柄旋转" Foreground="White" FontSize="11" />
-                    <TextBlock Text="中键拖拽：平移" Foreground="White" FontSize="11" />
-                    <TextBlock Text="滚轮：以光标为中心缩放" Foreground="White" FontSize="11" />
+                    <TextBlock Text="左键拖动：画框 / 手绘轮廓 / 拉线段 / 画圆 / 打点 / 画斜框" Foreground="White" FontSize="11" />
+                    <TextBlock Text="手绘：按住左键沿着要检查的边画一圈，松手自动连上" Foreground="White" FontSize="11" />
+                    <TextBlock Text="斜框：先拖出一个框，再拖绿色小方块把它转个角度" Foreground="White" FontSize="11" />
+                    <TextBlock Text="按住鼠标中键拖动：挪动画面" Foreground="White" FontSize="11" />
+                    <TextBlock Text="滚轮：以鼠标位置为中心放大缩小" Foreground="White" FontSize="11" />
                 </StackPanel>
             </Border>
         </Grid>

@@ -121,7 +121,7 @@
                     </Style>
                 </DataGrid.CellStyle>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="变量名称" Width="*"
+                    <DataGridTextColumn Header="变量名字" Width="*"
                                         Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
@@ -136,7 +136,7 @@
                             </Style>
                         </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="类型" Width="100"
+                    <DataGridTextColumn Header="类型（数字/文字）" Width="100"
                                         Binding="{Binding Type, UpdateSourceTrigger=PropertyChanged}">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
@@ -152,7 +152,7 @@
                             </Style>
                         </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="变量值" Width="*"
+                    <DataGridTextColumn Header="当前值" Width="*"
                                         Binding="{Binding Value, UpdateSourceTrigger=PropertyChanged}">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
@@ -167,7 +167,7 @@
                             </Style>
                         </DataGridTextColumn.EditingElementStyle>
                     </DataGridTextColumn>
-                    <DataGridTextColumn Header="备注" Width="*"
+                    <DataGridTextColumn Header="说明" Width="*"
                                         Binding="{Binding Remark, UpdateSourceTrigger=PropertyChanged}">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">

@@ -50,7 +50,7 @@ public sealed class ModbusMaster : IDisposable
             }
             catch (Exception ex)
             {
-                error = $"连不上 Modbus 从站 {m.Key}：{ex.Message}";
+                error = $"连不上 PLC（从站 {m.Key}）：{ex.Message}";
                 m.Dispose();
                 return null;
             }
@@ -117,7 +117,7 @@ public sealed class ModbusMaster : IDisposable
 
             var head = new byte[7];
             if (!ReadExact(head, 7)) { error = "等响应超时（PLC 没回）"; return null; }
-            if (((head[0] << 8) | head[1]) != tid) { error = "事务号对不上（响应乱序）"; return null; }
+            if (((head[0] << 8) | head[1]) != tid) { error = "回的消息对不上号（可能乱序了）"; return null; }
             int rlen = (head[4] << 8) | head[5];
             int bodyLen = Math.Max(0, rlen - 1);
             var body = new byte[bodyLen];
@@ -126,10 +126,10 @@ public sealed class ModbusMaster : IDisposable
             if (body[0] == (func | 0x80))
             {
                 byte code = body.Length > 1 ? body[1] : (byte)0;
-                error = $"PLC 报异常：{ExceptionText(code)}（功能码 {func:X2}）";
+                error = $"PLC 回了错误：{ExceptionText(code)}（命令号 {func:X2}）";
                 return null;
             }
-            if (body[0] != func) { error = $"响应功能码不对：{body[0]:X2}"; return null; }
+            if (body[0] != func) { error = $"回的命令号不对：{body[0]:X2}"; return null; }
             return body;
         }
         catch (Exception ex)
@@ -156,15 +156,15 @@ public sealed class ModbusMaster : IDisposable
 
     private static string ExceptionText(byte code) => code switch
     {
-        0x01 => "非法功能码",
-        0x02 => "非法数据地址",
-        0x03 => "非法数据值",
-        0x04 => "从站设备故障",
-        0x05 => "确认（正在处理）",
-        0x06 => "从站忙",
-        0x08 => "存储奇偶校验错",
-        0x0A => "网关路径不可用",
-        0x0B => "网关目标无响应",
+        0x01 => "这条命令对方不支持",
+        0x02 => "地址不对（超出范围）",
+        0x03 => "写的值不对",
+        0x04 => "PLC 内部故障",
+        0x05 => "已收到，正在处理",
+        0x06 => "PLC 正忙",
+        0x08 => "存储校验出错",
+        0x0A => "网关走不通",
+        0x0B => "网关后面的设备没回应",
         _ => $"错误码 {code}",
     };
 

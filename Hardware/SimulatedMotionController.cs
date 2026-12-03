@@ -71,7 +71,7 @@ public sealed class SimulatedMotionController : IMotionController
     {
         lock (_lock)
             if (_axes.TryGetValue(name, out var a)) a.Enabled = enable;
-        Log?.Invoke($"[运控] {name} {(enable ? "使能" : "禁用")}");
+        Log?.Invoke($"[运控] {name} {(enable ? "已给电" : "已断电")}");
     }
 
     public void Jog(string name, double delta)

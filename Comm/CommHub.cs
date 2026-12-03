@@ -119,7 +119,7 @@ public sealed class CommHub : IDisposable
         "西门子S7" => new S7Link(),
         "三菱MC" => new MelsecMcLink(),
         "欧姆龙FINS" => new FinsLink(),
-        _ => throw new NotSupportedException("未支持的通讯类型: " + type)
+        _ => throw new NotSupportedException("这种连接方式还不支持：" + type)
     };
 
     public void Dispose()

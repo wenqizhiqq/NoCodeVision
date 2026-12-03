@@ -99,7 +99,7 @@
                                 <GridViewColumn Header="状态" DisplayMemberBinding="{Binding Status}" Width="70" />
                                 <GridViewColumn Header="当前位置" DisplayMemberBinding="{Binding Value, StringFormat={}{0:F2}}" Width="90" />
                                 <GridViewColumn Header="单位" DisplayMemberBinding="{Binding Unit}" Width="50" />
-                                <GridViewColumn Header="使能" DisplayMemberBinding="{Binding Enabled}" Width="60" />
+                                <GridViewColumn Header="通电" DisplayMemberBinding="{Binding Enabled}" Width="60" />
                             </GridView>
                         </ListView.View>
                     </ListView>
@@ -126,7 +126,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Grid.Column="0">
-                                <TextBlock Style="{StaticResource AppleSectionHeader}" Text="实时运控" Margin="0,0,0,8" />
+                                <TextBlock Style="{StaticResource AppleSectionHeader}" Text="手动试动作（实时运控）" Margin="0,0,0,8" />
                                 <Grid Margin="0,2">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Style="{StaticResource AxisLabel}" Text="当前位置" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -160,7 +160,7 @@
                         </Grid>
                     </Border>
                     <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="轴参数" Width="100000" Margin="0,0,0,4" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="轴设置（一个电机一根轴）" Width="100000" Margin="0,0,0,4" />
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="名称" />
@@ -188,12 +188,12 @@
                     </Grid>
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="正软限位" ToolTip="软件允许走到的最远位置，防止撞到机械尽头" />
+                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="最远走到哪（正限位）" ToolTip="软件允许走到的最远位置，防止撞到机械尽头" />
                         <TextBox Grid.Row="1" Style="{StaticResource AppleTextField}" Text="{Binding SelectedAxis.SoftLimitPos, StringFormat={}{0:F2}, FallbackValue=0}" />
                     </Grid>
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="负软限位" ToolTip="软件允许走到的另一端位置，防止撞到机械尽头" />
+                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="另一端最远（负限位）" ToolTip="软件允许走到的另一端位置，防止撞到机械尽头" />
                         <TextBox Grid.Row="1" Style="{StaticResource AppleTextField}" Text="{Binding SelectedAxis.SoftLimitNeg, StringFormat={}{0:F2}, FallbackValue=0}" />
                     </Grid>
                     <Grid Style="{StaticResource AxisField}">
@@ -253,7 +253,7 @@
                     </Style>
                 </Border.Style>
                 <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="IO 参数" Width="100000" Margin="0,0,0,4" />
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="开关量设置（IO）" Width="100000" Margin="0,0,0,4" />
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="名称" />
@@ -281,8 +281,8 @@
                     </Grid>
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="怎么算动作" ToolTip="输出高电平算动作还是算不动作。接线反了在这里翻一下" />
-                        <CheckBox Grid.Row="1" IsChecked="{Binding SelectedIo.Polarity}" Content="高电平有效" VerticalAlignment="Center" />
+                        <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="怎么算“动”" ToolTip="输出高电平算动作还是算不动作。接线反了在这里翻一下" />
+                        <CheckBox Grid.Row="1" IsChecked="{Binding SelectedIo.Polarity}" Content="通电算打开（高电平有效）" VerticalAlignment="Center" />
                     </Grid>
                 </WrapPanel>
             </Border>
@@ -349,7 +349,7 @@
                     </Style>
                 </Border.Style>
                 <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="气缸参数" Width="100000" Margin="0,0,0,4" />
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="气缸设置" Width="100000" Margin="0,0,0,4" />
                     <Grid Style="{StaticResource AxisField}">
                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                         <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="名称" />
@@ -418,7 +418,7 @@
                     <ListView Grid.Row="1" ItemsSource="{Binding PointTables}" SelectedItem="{Binding SelectedPointTable, Mode=TwoWay}" BorderThickness="0">
                         <ListView.View>
                             <GridView>
-                                <GridViewColumn Header="点位表名" DisplayMemberBinding="{Binding Name}" Width="140" />
+                                <GridViewColumn Header="点位表名字" DisplayMemberBinding="{Binding Name}" Width="140" />
                                 <GridViewColumn Header="点数" DisplayMemberBinding="{Binding Points.Count}" Width="60" />
                             </GridView>
                         </ListView.View>
@@ -472,7 +472,7 @@
                     </Border>
                     <!-- 点位属性 -->
                     <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="点位参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="点位设置" />
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="0,8,0,4" Text="点位名" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedPoint.Name, FallbackValue=''}" />
 
@@ -496,9 +496,9 @@
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="0,8,0,4" Text="{Binding SelectedPointTable.AxisNames[3], StringFormat='{}{0} 速度'}" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedPoint.Axes[3].Speed, StringFormat={}{0:F1}, FallbackValue=0}" />
 
-                        <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="时序标记" ToolTip="标了 T+0ms / T+5ms 的步骤会在同一时刻或延后几毫秒发出" />
+                        <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="发令时刻（时序标记）" ToolTip="标了 T+0ms / T+5ms 的步骤会在同一时刻或延后几毫秒发出" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedPoint.TimingMark, FallbackValue=''}" />
-                        <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="同步组" ToolTip="同一组的动作会同时发出，用来做多个气缸/轴的配合" />
+                        <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="一起动的组（同步组）" ToolTip="同一组的动作会同时发出，用来做多个气缸/轴的配合" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedPoint.SyncGroup, FallbackValue=''}" />
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="说明" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedPoint.Desc, FallbackValue=''}" />
@@ -595,7 +595,7 @@
                     </Border>
                     <!-- 格子属性 -->
                     <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="料盘格参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="料盘格子设置" />
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="0,8,0,4" Text="标签" />
                         <TextBox Style="{StaticResource AppleTextField}" Text="{Binding SelectedTrayCell.Label, FallbackValue=''}" />
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="0,12,0,4" Text="行" />
@@ -663,7 +663,7 @@
                 </Border.Style>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="控制卡参数" Margin="0,0,0,8" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="控制卡设置（运动板卡）" Margin="0,0,0,8" />
                         <Grid Style="{StaticResource AxisField}">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="类型" />
@@ -681,7 +681,7 @@
                         </Grid>
                         <Grid Style="{StaticResource AxisField}">
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="总线类型" />
+                            <TextBlock Grid.Row="0" Style="{StaticResource AxisLabel}" Text="总线（连接方式）" />
                             <ComboBox Grid.Row="1" IsEditable="True" Text="{Binding SelectedController.BusType, UpdateSourceTrigger=PropertyChanged, FallbackValue=''}">
                                 <ComboBoxItem Content="EtherCAT" />
                                 <ComboBoxItem Content="PCI" />

@@ -150,7 +150,7 @@
                                     </Style>
                                 </Border.Style>
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="● 采集中" Foreground="{StaticResource AccentBrush}" FontSize="11"
+                                    <TextBlock Text="● 正在拍" Foreground="{StaticResource AccentBrush}" FontSize="11"
                                                HorizontalAlignment="Center" FontWeight="SemiBold" />
                                     <TextBlock Text="{Binding FrameCount, StringFormat='{}{0} 张'}" Foreground="#8E8E93" FontSize="9"
                                                HorizontalAlignment="Center" Margin="0,1,0,0" />
@@ -169,12 +169,12 @@
                         <StackPanel Grid.Column="0" HorizontalAlignment="Center">
                             <TextBlock Text="{Binding MatchScore, StringFormat={}{0:F2}}" FontSize="13" FontWeight="SemiBold"
                                        Foreground="{StaticResource SuccessBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="匹配" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="找图案" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Center">
                             <TextBlock Text="{Binding DefectCount}" FontSize="13" FontWeight="SemiBold"
                                        Foreground="{StaticResource ErrorBrush}" HorizontalAlignment="Center" />
-                            <TextBlock Text="缺陷" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="瑕疵" FontSize="9" Foreground="{StaticResource TextMutedBrush}" HorizontalAlignment="Center" />
                         </StackPanel>
                         <StackPanel Grid.Column="2" HorizontalAlignment="Center">
                             <TextBlock Text="{Binding CycleTime, StringFormat={}{0:F0}}" FontSize="13" FontWeight="SemiBold"
@@ -223,7 +223,7 @@
                             </Ellipse>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Status}" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
-                                <TextBlock Text="无代码视觉检测 · 一键启停" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0" />
+                                <TextBlock Text="不用写代码的视觉检测 · 一键启停" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0" />
                             </StackPanel>
                         </StackPanel>
 
@@ -270,7 +270,7 @@
 
                         <!-- 上方固定区：标题 + 状态 + 急停提示 + 按钮 -->
                         <StackPanel Grid.Row="0">
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="机台运行控制" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="机台开关" />
 
                             <DockPanel Style="{StaticResource AppleRow}" Margin="0,4,0,8">
                                 <Ellipse Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,10,0">
@@ -370,17 +370,17 @@
             <Border Grid.Row="0" Style="{StaticResource AppleGroupCard}" Padding="12,8" Margin="0,0,0,10">
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="📡" FontSize="18" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock Text="视觉监控" Style="{StaticResource iOSTitle}" FontSize="15" VerticalAlignment="Center" />
+                    <TextBlock Text="画面监控" Style="{StaticResource iOSTitle}" FontSize="15" VerticalAlignment="Center" />
 
                     <Border Background="{StaticResource HoverBrush}" CornerRadius="8" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock FontSize="11" Foreground="{StaticResource TextSecondaryBrush}"
-                                   Text="{Binding ImageCount, Mode=OneWay, StringFormat='图像数量：{0}'}" />
+                                   Text="{Binding ImageCount, Mode=OneWay, StringFormat='已经拍了：{0} 张'}" />
                     </Border>
 
                     <!-- 网格密度：自适应 / 1×2 / 2×3 / 3×4 -->
                     <Border x:Name="LayoutSegTrack" Background="{StaticResource SegTrackBrush}" CornerRadius="8" Padding="3" Margin="8,0,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <Button Content="自适应" Command="{Binding AutoFitCmd}" MinWidth="56" Padding="8,4" FontSize="11">
+                            <Button Content="铺满窗口" Command="{Binding AutoFitCmd}" MinWidth="56" Padding="8,4" FontSize="11">
                                 <Button.Style>
                                     <Style TargetType="Button" BasedOn="{StaticResource SegButton}">
                                         <Style.Triggers>

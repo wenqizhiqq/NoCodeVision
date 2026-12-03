@@ -124,7 +124,7 @@ public static class ZeroShotAlone
         zMax.ConvertTo(z8, MatType.CV_8UC1, 255.0 / 40.0);
         z8.CopyTo(score8);
 
-        string note = $"{defects.Count} 处 · 门槛 {thr:F1}σ";
+        string note = $"{defects.Count} 处 · 判定门槛 {thr:F1}";
         return (defects, score8, thr, note);
     }
 

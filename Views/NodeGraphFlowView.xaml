@@ -314,9 +314,9 @@
         <!-- 左：算子库（按住拖到右侧画布即生成节点） -->
         <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource AppleGroupCard}" Padding="10,8">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource AppleSectionHeader}" Text="算子库" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource AppleSectionHeader}" Text="功能库" />
                 <TextBlock DockPanel.Dock="Top"
-                           Text="按住算子拖到右侧画布；从端口拉出连线决定执行顺序。"
+                           Text="按住功能拖到右边画布；从一个圆点拉线到下一个圆点，线就是先后顺序。"
                            FontSize="11" TextWrapping="Wrap"
                            Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,8" />
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -395,9 +395,9 @@
                 </Style>
             </Border.Style>
             <StackPanel>
-                <TextBlock Text="从左侧把算子拖进来" FontSize="14" FontWeight="SemiBold"
+                <TextBlock Text="从左边把功能拖进来" FontSize="14" FontWeight="SemiBold"
                            Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-                <TextBlock Text="再用鼠标从节点下方的出口端口拉线到下一个节点上方的入口端口：连线顺序就是运行顺序，判断/分支/循环算子有「真 / 假」两个出口。"
+                <TextBlock Text="再用鼠标从方块下方的圆点拉线到下一个方块上方的圆点：线连的先后就是运行顺序。判断、分流、重复这类功能有「真 / 假」两个出口。"
                            FontSize="11" TextWrapping="Wrap" MaxWidth="300" TextAlignment="Center"
                            Foreground="{StaticResource TextMutedBrush}" Margin="0,6,0,0" />
             </StackPanel>

@@ -23,10 +23,10 @@ namespace NoCodeVision.Services
             [typeof(MotionRow)] = new()
             {
                 ["Name"] = "名称", ["Status"] = "状态", ["Value"] = "数值", ["Unit"] = "单位",
-                ["Enabled"] = "使能", ["Address"] = "地址", ["Type"] = "类型", ["Action"] = "动作",
+                ["Enabled"] = "已给电", ["Address"] = "地址", ["Type"] = "类型", ["Action"] = "动作",
                 ["Speed"] = "速度", ["Acceleration"] = "加速度", ["Deceleration"] = "减速度",
-                ["HomeOffset"] = "回原偏移", ["SoftLimitPos"] = "正软限", ["SoftLimitNeg"] = "负软限",
-                ["Note"] = "备注", ["Polarity"] = "极性", ["Delay"] = "延时",
+                ["HomeOffset"] = "回零后再走多远", ["SoftLimitPos"] = "正方向最远", ["SoftLimitNeg"] = "负方向最远",
+                ["Note"] = "备注", ["Polarity"] = "通电算开", ["Delay"] = "延时",
                 ["ExtendTime"] = "伸出时间", ["RetractTime"] = "缩回时间"
             },
             [typeof(NoCodeVision.ViewModels.VarItem)] = new()

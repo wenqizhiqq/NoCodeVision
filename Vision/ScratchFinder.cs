@@ -153,7 +153,7 @@ public static class ScratchFinder
         }
 
         lines.Sort((a, b) => b.Length.CompareTo(a.Length));
-        string note = $"阈值 {th:F0}，找出 {lines.Count} 条";
+        string note = $"判定门槛 {th:F0}，找出 {lines.Count} 条";
         return (lines, resp, note);
     }
 

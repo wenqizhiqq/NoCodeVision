@@ -32,7 +32,7 @@ public static class TcpSender
             if (!w.Wait(Math.Max(200, timeoutMs)))
             {
                 Drop(host, port);
-                error = $"发送超时（等了 {Math.Max(200, timeoutMs)} 毫秒，对端不收）";
+                error = $"发送超时（等了 {Math.Max(200, timeoutMs)} 毫秒，对方一直不收）";
                 return false;
             }
             stream.Flush();

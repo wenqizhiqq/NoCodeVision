@@ -37,7 +37,7 @@ public sealed class MelsecMcLink : ICommLink
         await _tcp.ConnectAsync(IPAddress.Parse(c.NetIp), port, ct);
         _stream = _tcp.GetStream();
         IsOpen = true;
-        Log?.Invoke($"[三菱MC] 已连接 {c.NetIp}:{port}");
+        Log?.Invoke($"[三菱PLC] 已连上 {c.NetIp}:{port}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
     }
@@ -55,15 +55,15 @@ public sealed class MelsecMcLink : ICommLink
                 got = await ReadExact(_stream, buf, 10, len, ct);
                 if (got < len) break;
                 int end = (buf[10] << 8) | buf[11];
-                if (end != 0) { Log?.Invoke($"[三菱MC 异常] 结束码 {end:X4}"); continue; }
+                if (end != 0) { Log?.Invoke($"[三菱PLC 出错] 返回码 {end:X4}"); continue; }
                 var words = new List<ushort>();
                 for (int i = 12; i + 1 < 10 + len; i += 2)
                     words.Add((ushort)((buf[i] << 8) | buf[i + 1]));
-                DataReceived?.Invoke($"[读取] {string.Join(",", words)}");
+                DataReceived?.Invoke($"[收到] 读到的数值：{string.Join(", ", words)}");
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[三菱MC 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[三菱PLC] 收数据出错：" + ex.Message); }
     }
 
     private static async Task<int> ReadExact(Stream s, byte[] buf, int off, int count, CancellationToken ct)
@@ -107,7 +107,7 @@ public sealed class MelsecMcLink : ICommLink
                     (byte)(addr & 0xFF), (byte)((addr >> 8) & 0xFF), (byte)((addr >> 16) & 0xFF),
                     (byte)(count & 0xFF), (byte)((count >> 8) & 0xFF) };
                 await SendFrame(data);
-                Log?.Invoke($"[发送] 读 {element}{addr} 数量{count}");
+                Log?.Invoke($"[发送] 读地址 {element}{addr}，一共 {count} 个");
             }
             else if (cmd == "w")
             {
@@ -118,11 +118,11 @@ public sealed class MelsecMcLink : ICommLink
                     (byte)(vals.Count & 0xFF), (byte)((vals.Count >> 8) & 0xFF) };
                 foreach (var v in vals) { data.Add((byte)(v >> 8)); data.Add((byte)(v & 0xFF)); }
                 await SendFrame(data);
-                Log?.Invoke($"[发送] 写 {element}{addr} ={string.Join(",", vals)}");
+                Log?.Invoke($"[发送] 写地址 {element}{addr} = {string.Join(", ", vals)}");
             }
-            else Log?.Invoke("[提示] 命令: r 软元件地址 [数量] | w 软元件地址 值...");
+            else Log?.Invoke("[提示] 这样输入：r 地址 [个数] 表示读；w 地址 数值... 表示写");
         }
-        catch (Exception ex) { Log?.Invoke("[三菱MC 命令错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[三菱PLC] 指令出错：" + ex.Message); }
     }
 
     public async Task DisconnectAsync()
@@ -168,7 +168,7 @@ public sealed class FinsLink : ICommLink
         int port = int.TryParse(c.NetPort, out var p) && p > 0 ? p : 9600;
         _client = new UdpClient(0);
         IsOpen = true;
-        Log?.Invoke($"[欧姆龙FINS] 已就绪 {c.NetIp}:{port} 目标节点{c.FinsDna} 源节点{c.FinsSna}");
+        Log?.Invoke($"[欧姆龙PLC] 已连上 {c.NetIp}:{port}，对方节点 {c.FinsDna}，本机节点 {c.FinsSna}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
     }
@@ -182,15 +182,15 @@ public sealed class FinsLink : ICommLink
                 var res = await _client.ReceiveAsync(ct);
                 var b = res.Buffer;
                 int end = (b[16] << 8) | b[17];
-                if (end != 0) { Log?.Invoke($"[FINS 异常] 结束码 {end:X4}"); continue; }
+                if (end != 0) { Log?.Invoke($"[欧姆龙PLC 出错] 返回码 {end:X4}"); continue; }
                 var words = new List<ushort>();
                 for (int i = 18; i + 1 < b.Length; i += 2)
                     words.Add((ushort)((b[i] << 8) | b[i + 1]));
-                DataReceived?.Invoke($"[读取] {string.Join(",", words)}");
+                DataReceived?.Invoke($"[收到] 读到的数值：{string.Join(", ", words)}");
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[FINS 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[欧姆龙PLC] 收数据出错：" + ex.Message); }
     }
 
     private static async Task<int> ReadExact(Stream s, byte[] buf, int off, int count, CancellationToken ct)
@@ -232,7 +232,7 @@ public sealed class FinsLink : ICommLink
                 int count = parts.Length > 2 ? int.Parse(parts[2]) : 1;
                 var tail = new List<byte> { Area(element), (byte)(addr >> 8), (byte)addr, 0x00, (byte)(count >> 8), (byte)count };
                 await SendFrame(0x01, 0x01, tail);
-                Log?.Invoke($"[发送] 读 {element}{addr} 数量{count}");
+                Log?.Invoke($"[发送] 读地址 {element}{addr}，一共 {count} 个");
             }
             else if (cmd == "w")
             {
@@ -241,11 +241,11 @@ public sealed class FinsLink : ICommLink
                 var tail = new List<byte> { Area(element), (byte)(addr >> 8), (byte)addr, 0x00, (byte)(vals.Count >> 8), (byte)(vals.Count & 0xFF) };
                 foreach (var v in vals) { tail.Add((byte)(v >> 8)); tail.Add((byte)(v & 0xFF)); }
                 await SendFrame(0x01, 0x02, tail);
-                Log?.Invoke($"[发送] 写 {element}{addr} ={string.Join(",", vals)}");
+                Log?.Invoke($"[发送] 写地址 {element}{addr} = {string.Join(", ", vals)}");
             }
-            else Log?.Invoke("[提示] 命令: r 软元件地址 [数量] | w 软元件地址 值...");
+            else Log?.Invoke("[提示] 这样输入：r 地址 [个数] 表示读；w 地址 数值... 表示写");
         }
-        catch (Exception ex) { Log?.Invoke("[FINS 命令错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[欧姆龙PLC] 指令出错：" + ex.Message); }
     }
 
     public async Task DisconnectAsync()
@@ -303,7 +303,7 @@ public sealed class S7Link : ICommLink
         var ack = new byte[22];
         await ReadExact(_stream, ack, 0, 22, ct);
         IsOpen = true;
-        Log?.Invoke($"[西门子S7] 已连接 {c.NetIp}:{port} 机架{c.Rack} 槽{c.Slot}");
+        Log?.Invoke($"[西门子PLC] 已连上 {c.NetIp}:{port}，机架 {c.Rack}，槽位 {c.Slot}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
     }
@@ -326,12 +326,12 @@ public sealed class S7Link : ICommLink
                     var words = new List<ushort>();
                     for (int i = off; i + 1 < 4 + len; i += 2)
                         words.Add((ushort)((buf[i] << 8) | buf[i + 1]));
-                    DataReceived?.Invoke($"[读取] {string.Join(",", words)}");
+                    DataReceived?.Invoke($"[收到] 读到的数值：{string.Join(", ", words)}");
                 }
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[S7 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[西门子PLC] 收数据出错：" + ex.Message); }
     }
 
     private static async Task<int> ReadExact(Stream s, byte[] buf, int off, int count, CancellationToken ct)
@@ -392,7 +392,7 @@ public sealed class S7Link : ICommLink
                 int count = parts.Length > 2 ? int.Parse(parts[2]) : 1;
                 var vals = new List<ushort>(); for (int i = 0; i < count; i++) vals.Add(0);
                 await SendJob(false, db, addr, vals);
-                Log?.Invoke($"[发送] 读 DB{db}.DBW{addr} 数量{count}");
+                Log?.Invoke($"[发送] 读数据块 DB{db} 里的地址 {addr}，一共 {count} 个");
             }
             else if (cmd == "w")
             {
@@ -400,11 +400,11 @@ public sealed class S7Link : ICommLink
                 var vals = new List<ushort>();
                 for (int i = 2; i < parts.Length; i++) vals.Add(ushort.Parse(parts[i]));
                 await SendJob(true, db, addr, vals);
-                Log?.Invoke($"[发送] 写 DB{db}.DBW{addr} ={string.Join(",", vals)}");
+                Log?.Invoke($"[发送] 写数据块 DB{db} 里的地址 {addr} = {string.Join(", ", vals)}");
             }
-            else Log?.Invoke("[提示] 命令: r 地址 [数量] | w 地址 值...");
+            else Log?.Invoke("[提示] 这样输入：r 地址 [个数] 表示读；w 地址 数值... 表示写");
         }
-        catch (Exception ex) { Log?.Invoke("[S7 命令错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[西门子PLC] 指令出错：" + ex.Message); }
     }
 
     public async Task DisconnectAsync()

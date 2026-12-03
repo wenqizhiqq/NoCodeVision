@@ -109,13 +109,13 @@ public static class Metrology
                 double rms = inl > 0 ? Math.Sqrt(rmsAll / inl) : 0;
                 double ratio = inl / (double)Math.Max(1, pts.Count);
                 double score = ratio * Math.Min(1.0, cov / 270.0);
-                string note = $"内点 {inl}/{pts.Count}，RMS {rms:F3} 像素，覆盖率 {cov:F0}°";
+                string note = $"用上 {inl}/{pts.Count} 个点，误差 {rms:F3} 像素，覆盖 {cov:F0}°";
                 var res = new CircleProResult(cx, cy, r0, inl, pts.Count, rms, cov, score, note);
                 var drawn = DrawCircle(src, res, keep);
-                return (res, drawn, note + (ratio < p.MinInlierRatio ? "（内点太少，结果要复核）" : ""));
+                return (res, drawn, note + (ratio < p.MinInlierRatio ? "（用上的点太少，结果要再确认一下）" : ""));
             }
         }
-        return (null, empty, "没找到圆（边缘太少或半径估得太偏）");
+        return (null, empty, "没找到圆（能用的边太少，或者半径给得差太多）");
     }
 
     public static (LineProResult? result, Mat drawn, string note) FindLine(Mat src, Rect? roi, LineProParam p)
@@ -148,14 +148,14 @@ public static class Metrology
                     pts.Add(new Point2d(box.X + box.Width / 2.0 + t, y));
             }
         }
-        if (pts.Count < 4) return (null, empty, "边缘太少，找不到直线");
+        if (pts.Count < 4) return (null, empty, "能用的边太少，画不出直线");
 
-        if (!FitLineRobust(pts, out double px, out double py, out double dx, out double dy, out int inl, out double rms)) return (null, empty, "拟合失败");
+        if (!FitLineRobust(pts, out double px, out double py, out double dx, out double dy, out int inl, out double rms)) return (null, empty, "算不出这条线");
         double ang = Math.Atan2(dy, dx) * 180 / Math.PI;
         double inlierRatio = inl / (double)Math.Max(1, pts.Count);
-        var res = new LineProResult(px, py, dx, dy, ang, inl, pts.Count, rms, inlierRatio, $"内点 {inl}/{pts.Count}，RMS {rms:F3} 像素，角度 {ang:F2}°");
+        var res = new LineProResult(px, py, dx, dy, ang, inl, pts.Count, rms, inlierRatio, $"用上 {inl}/{pts.Count} 个点，误差 {rms:F3} 像素，角度 {ang:F2}°");
         var drawn = DrawLine(src, res, pts);
-        return (res, drawn, res.Note + (inlierRatio < p.MinInlierRatio ? "（内点太少，结果要复核）" : ""));
+        return (res, drawn, res.Note + (inlierRatio < p.MinInlierRatio ? "（用上的点太少，结果要再确认一下）" : ""));
     }
 
     // ---------- 一维剖面亚像素找边 ----------

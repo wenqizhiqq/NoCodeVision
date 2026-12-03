@@ -19,8 +19,8 @@
                     <Image Source="{StaticResource IcoSmart}" Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
                 <StackPanel>
-                    <TextBlock Text="智能中心" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
-                    <TextBlock Text="记忆 · 联想 · 仿真 三模块协同" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="智能中心（会记、会联想、会推算）" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock Text="记住历史 · 帮你联想 · 先算一算" FontSize="12" Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,0"/>
                 </StackPanel>
             </StackPanel>
             <Border Background="{StaticResource AccentBrush}" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -36,7 +36,7 @@
                 <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="16" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="记忆模块 · 检测数据概览" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="记忆：以前检测过什么" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                         <TextBlock Text="{Binding StatsText}" FontSize="13" Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0"/>
                         <ItemsControl ItemsSource="{Binding LogLines}" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>
@@ -51,7 +51,7 @@
                 <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="16" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="联想机制 · 相似检索与参数推荐" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="联想：找相似的历史，推荐参数" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                         <ItemsControl ItemsSource="{Binding RelatedLines}" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -68,17 +68,17 @@
                 <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
                         CornerRadius="14" Padding="16" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Text="仿真模块 · 产能与良率推演" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        <TextBlock Text="推算：产量和良率会怎么走" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="12,8" Margin="0,0,10,0">
                                 <StackPanel>
-                                    <TextBlock Text="预测良率" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="预计良率" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding PredYield, StringFormat='{}{0:P1}'}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
                                 </StackPanel>
                             </Border>
                             <Border Background="{StaticResource AccentSoftBrush}" CornerRadius="8" Padding="12,8">
                                 <StackPanel>
-                                    <TextBlock Text="预测 UPH" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
+                                    <TextBlock Text="预计每小时产量（UPH）" FontSize="11" Foreground="{StaticResource TextMutedBrush}"/>
                                     <TextBlock Text="{Binding PredUph, StringFormat='{}{0:F0}'}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource AccentBrush}"/>
                                     <TextBlock Text="件/小时" FontSize="10" Foreground="{StaticResource TextMutedBrush}"/>
                                 </StackPanel>
@@ -96,7 +96,7 @@
                                 <Polyline Points="{Binding SimPolylinePoints}" Stroke="{StaticResource AccentBrush}" StrokeThickness="2" Fill="Transparent"/>
                             </Canvas>
                         </Viewbox>
-                        <TextBlock Text="累计良率随推演步数变化" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0"/>
+                        <TextBlock Text="越往后推，良率大概怎么变" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

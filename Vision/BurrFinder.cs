@@ -299,7 +299,7 @@ public static class BurrFinder
             return (spots, new Mat(), "没有原图");
         if (current == null || current.Empty() || golden == null || golden.Empty()
             || patchToSource == null || patchToSource.Empty())
-            return (spots, ToBgr(source), "没有 ROI 小图或标准小图");
+            return (spots, ToBgr(source), "没有框选的小图，也没有标准小图");
 
         using var curGray = ToGray(current);
         using var goldGray0 = ToGray(golden);
@@ -310,7 +310,7 @@ public static class BurrFinder
             goldGray0.CopyTo(goldGray);
 
         if (!PartMaskSmall(curGray, out var curMask))
-            return (spots, ToBgr(source), "ROI 里没看到工件边缘（框大一点或换个位置）");
+            return (spots, ToBgr(source), "框里没看到工件边缘（框大一点或换个位置）");
         if (!PartMaskSmall(goldGray, out var goldMask))
             return (spots, ToBgr(source), "标准小图里没看到工件边缘");
 
@@ -583,8 +583,8 @@ public static class BurrFinder
         }
 
         string note = resultSpots.Count > 0
-            ? $"ROI 内和标准小图比：找到 {resultSpots.Count} 处，最高 {resultSpots[0].Height:F1}px"
-            : "ROI 内和标准小图一致，没找到毛刺";
+            ? $"框里和标准小图比：找到 {resultSpots.Count} 处，最高 {resultSpots[0].Height:F1}px"
+            : "框里和标准小图一致，没找到毛刺";
         return (resultSpots, draw, note);
     }
 

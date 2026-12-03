@@ -58,7 +58,7 @@ public static class ZeroShot
             if (p.Register == 0)
             {
                 gold.CopyTo(aligned);
-                note = "不配准";
+                note = "不摆正，直接比";
             }
             else
             {
@@ -91,15 +91,15 @@ public static class ZeroShot
                     {
                         Cv2.WarpAffine(gold, aligned, Trans(dx, dy), gold.Size(),
                             InterpolationFlags.Linear, BorderTypes.Replicate);
-                        note = $"平移({dx:F1},{dy:F1})，旋转没拟合上";
+                        note = $"左右挪了({dx:F1},{dy:F1})，角度没对上";
                     }
-                    else note = $"平移({dx:F1},{dy:F1}) 旋转{ang:F2}°";
+                    else note = $"左右挪了({dx:F1},{dy:F1})，转了{ang:F2}°";
                 }
                 else
                 {
                     Cv2.WarpAffine(gold, aligned, Trans(dx, dy), gold.Size(),
                         InterpolationFlags.Linear, BorderTypes.Replicate);
-                    note = $"平移({dx:F1},{dy:F1}) 相关度{response:F2}";
+                    note = $"左右挪了({dx:F1},{dy:F1})，相似度{response:F2}";
                 }
             }
 
@@ -156,7 +156,7 @@ public static class ZeroShot
                 defects.Add(new ZsDefect(r.X, r.Y, r.Width, r.Height, area, peak));
             }
             defects.Sort((a, b) => b.Area.CompareTo(a.Area));
-            note += $"，阈值 {th:F1}";
+            note += $"，判定门槛 {th:F1}";
         }
         finally
         {

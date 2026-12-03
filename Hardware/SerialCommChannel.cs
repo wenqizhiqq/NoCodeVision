@@ -49,10 +49,10 @@ public sealed class SerialCommChannel : ICommChannel
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 打开 {PortName} 失败：{ex.Message}");
+            Log?.Invoke($"[出错] 打不开串口 {PortName}：{ex.Message}");
             throw;
         }
-        Log?.Invoke($"[连接] 串口已打开 {PortName} @ {BaudRate}");
+        Log?.Invoke($"[连接] 串口已打开：{PortName}，波特率 {BaudRate}");
 
         _recvCts = new CancellationTokenSource();
         _ = Task.Run(() => DrainLoop(_recvCts.Token), _recvCts.Token);
@@ -70,7 +70,7 @@ public sealed class SerialCommChannel : ICommChannel
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 串口读取异常：{ex.Message}");
+            Log?.Invoke($"[出错] 读串口出错：{ex.Message}");
         }
     }
 
@@ -98,7 +98,7 @@ public sealed class SerialCommChannel : ICommChannel
     {
         if (_port is not { IsOpen: true })
         {
-            Log?.Invoke("[错误] 通道未打开，无法发送");
+            Log?.Invoke("[出错] 还没连上，发不出去");
             return;
         }
         var payload = text.EndsWith("\r\n") || text.EndsWith("\n") ? text : text + "\r\n";
@@ -109,7 +109,7 @@ public sealed class SerialCommChannel : ICommChannel
         }
         catch (Exception ex)
         {
-            Log?.Invoke($"[错误] 发送失败：{ex.Message}");
+            Log?.Invoke($"[出错] 没发出去：{ex.Message}");
         }
         await Task.CompletedTask;
     }
@@ -126,7 +126,7 @@ public sealed class SerialCommChannel : ICommChannel
             _port.Dispose();
             _port = null;
         }
-        Log?.Invoke("[断开] 串口已关闭");
+        Log?.Invoke("[断开] 串口已经关掉了");
         return Task.CompletedTask;
     }
 

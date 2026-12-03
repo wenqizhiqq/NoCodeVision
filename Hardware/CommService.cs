@@ -52,7 +52,7 @@ public sealed class CommService : IDisposable
     {
         if (_channel == null)
         {
-            Log?.Invoke("[错误] 请先连接再发送");
+            Log?.Invoke("[出错] 还没连上，先点连接再发");
             return;
         }
         await _channel.SendAsync(text);

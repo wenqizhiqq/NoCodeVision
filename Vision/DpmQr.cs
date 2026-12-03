@@ -160,14 +160,14 @@ public static class DpmQr
     /// </summary>
     static List<(string Name, Mat Crop)> Windows(Mat m)
     {
-        var list = new List<(string, Mat)> { ("整块", m) };
+        var list = new List<(string, Mat)> { ("整张图", m) };
         using (var pts = new Mat())
         {
             Cv2.FindNonZero(m, pts);
             if (pts.Rows > 200)
             {
                 var bb = Cv2.BoundingRect(pts);
-                if (bb.Width >= 24 && bb.Height >= 24) list.Add(("包围盒", new Mat(m, Clamp(bb, m))));
+                if (bb.Width >= 24 && bb.Height >= 24) list.Add(("码的外框", new Mat(m, Clamp(bb, m))));
             }
         }
         int side0 = Math.Min(m.Rows, m.Cols);
@@ -179,7 +179,7 @@ public static class DpmQr
             Cv2.MinMaxLoc(den, out _, out _, out _, out var peak);
             int x = Math.Clamp(peak.X - side / 2, 0, Math.Max(0, m.Cols - side));
             int y = Math.Clamp(peak.Y - side / 2, 0, Math.Max(0, m.Rows - side));
-            list.Add(("密度峰" + frac.ToString("0.##"), new Mat(m, new Rect(x, y, side, side))));
+            list.Add(("码最密的地方" + frac.ToString("0.##"), new Mat(m, new Rect(x, y, side, side))));
         }
         return list;
     }
@@ -203,7 +203,7 @@ public static class DpmQr
         foreach (var (text, format, box) in dec.TryAll(gray))
             hits.Add(new Result
             {
-                Text = text, Format = format, How = "整盘直读",
+                Text = text, Format = format, How = "整张图直接读",
                 Box = new Rect(box.X + r0.X, box.Y + r0.Y, box.Width, box.Height),
             });
         sw.Stop();
@@ -241,7 +241,7 @@ public static class DpmQr
                 var t0 = dec.Try(gray);
                 if (t0.Length > 0)
                 {
-                    res.Text = t0; res.Format = "普通码"; res.How = "原图直读"; res.Ms = sw.ElapsedMilliseconds;
+                    res.Text = t0; res.Format = "普通印刷码"; res.How = "原图直接读"; res.Ms = sw.ElapsedMilliseconds;
                     return res;
                 }
             }
@@ -257,7 +257,7 @@ public static class DpmQr
                 var ts = dec.Try(small);
                 if (ts.Length > 0)
                 {
-                    res.Text = ts; res.Format = "点阵码"; res.How = $"缩到{sc:P0} 灰度直读";
+                    res.Text = ts; res.Format = "点阵码"; res.How = $"缩小到{sc:P0} 后直接读";
                     res.Ms = sw.ElapsedMilliseconds; return res;
                 }
 
@@ -286,7 +286,7 @@ public static class DpmQr
                         if (txt.Length > 0)
                         {
                             res.Text = txt; res.Format = "点阵码";
-                            res.How = $"缩到{sc:P0} {wname} 补点{close} 放大{up}";
+                            res.How = $"缩小到{sc:P0}，按{wname}取图，补点{close}、放大{up} 后读出来的";
                             res.Ms = sw.ElapsedMilliseconds;
                             return res;
                         }
@@ -294,7 +294,7 @@ public static class DpmQr
                 }
             }
             res.Ms = sw.ElapsedMilliseconds;
-            res.How = "100%~20% 各尺度、各窗口都试过";
+            res.How = "从 100% 到 20% 各种大小、各种位置都试过了，还是没读出来";
             return res;
         }
         finally

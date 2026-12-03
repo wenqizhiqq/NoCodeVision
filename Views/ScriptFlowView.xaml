@@ -140,7 +140,7 @@
                             <Border Grid.Row="0" Style="{StaticResource LuaCardHeader}">
                                 <DockPanel>
                                     <TextBlock Style="{StaticResource LuaPanelHeaderText}" Text="智能插入"/>
-                                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Text="左选函数 · 右选片段 · 点击插入"/>
+                                    <TextBlock DockPanel.Dock="Right" HorizontalAlignment="Right" FontSize="11" Foreground="{StaticResource TextMutedBrush}" Text="左边选函数 · 右边选片段 · 点一下就插进去"/>
                                 </DockPanel>
                             </Border>
                             <Grid Grid.Row="1">
@@ -163,7 +163,7 @@
                     </Border>
 
                     <!-- 变量监视 -->
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="变量监视" Margin="0,0,0,4"/>
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="看变量的值" Margin="0,0,0,4"/>
                     <ItemsControl ItemsSource="{Binding Variables}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -182,7 +182,7 @@
                     </ItemsControl>
 
                     <!-- 调用栈 -->
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="调用栈" Margin="0,12,0,4"/>
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="调用过程" Margin="0,12,0,4"/>
                     <ItemsControl ItemsSource="{Binding CallStack}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -193,7 +193,7 @@
                     </ItemsControl>
 
                     <!-- 断点列表 -->
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="断点列表" Margin="0,12,0,4"/>
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="断点列表（会停下的位置）" Margin="0,12,0,4"/>
                     <ItemsControl ItemsSource="{Binding Breakpoints}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -300,9 +300,9 @@
                             <TextBlock Text="清除断点" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource LuaDbgButton}" Background="#AF52DE" Command="{Binding CheckSyntaxCmd}" ToolTip="语法校验（编译不执行）" Margin="6,0,0,0">
+                    <Button Style="{StaticResource LuaDbgButton}" Background="#AF52DE" Command="{Binding CheckSyntaxCmd}" ToolTip="检查写法对不对（只看不跑）" Margin="6,0,0,0">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="语法校验" VerticalAlignment="Center"/>
+                            <TextBlock Text="检查写法对不对" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource LuaDbgButton}" Background="#5856D6" Click="Undo_Click" ToolTip="回撤编辑 (Ctrl+Z)" Margin="6,0,0,0">

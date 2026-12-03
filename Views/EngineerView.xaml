@@ -70,10 +70,10 @@
                     <Run Text="{Binding Value, StringFormat={}{0:F2}, Mode=OneWay}" /><Run Text=" " /><Run Text="{Binding Unit, Mode=OneWay}" />
                 </TextBlock>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Style="{StaticResource AppleIconBtn}" Content="使能" Margin="0,0,4,0"
+                    <Button Style="{StaticResource AppleIconBtn}" Content="给电（使能）" Margin="0,0,4,0"
                             Command="{Binding DataContext.EnableAxisCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}" />
-                    <Button Style="{StaticResource AppleIconBtn}" Content="回原点" Margin="0,0,4,0"
+                    <Button Style="{StaticResource AppleIconBtn}" Content="回零位" Margin="0,0,4,0"
                             Command="{Binding DataContext.HomeAxisCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}" />
                     <Button Style="{StaticResource AppleIconBtn}" Content="−JOG" Margin="0,0,4,0"
@@ -82,10 +82,10 @@
                     <Button Style="{StaticResource AppleIconBtn}" Content="+JOG" Margin="0,0,4,0"
                             Command="{Binding DataContext.JogPlusCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}" />
-                    <Button Style="{StaticResource AppleIconBtn}" Content="−寸动" Margin="0,0,4,0"
+                    <Button Style="{StaticResource AppleIconBtn}" Content="− 点一点" Margin="0,0,4,0"
                             Command="{Binding DataContext.InchMinusCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}" />
-                    <Button Style="{StaticResource AppleIconBtn}" Content="+寸动"
+                    <Button Style="{StaticResource AppleIconBtn}" Content="+ 点一点"
                             Command="{Binding DataContext.InchPlusCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
                             CommandParameter="{Binding}" />
                 </StackPanel>
@@ -145,7 +145,7 @@
         <!-- ===== 左：功能页签 ===== -->
         <Border Grid.Column="0" Style="{StaticResource AppleGroupCard}" Padding="10,8" Margin="0,0,12,0">
             <DockPanel LastChildFill="True">
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource AppleSectionHeader}" Text="工程师台" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource AppleSectionHeader}" Text="工程师操作台" />
                 <TextBlock DockPanel.Dock="Top" FontSize="11" TextWrapping="Wrap" Margin="2,0,2,10"
                            Foreground="{StaticResource TextMutedBrush}"
                            Text="比操作员多：能挑流程跑、能连相机和通讯、能手动点动轴。" />
@@ -180,7 +180,7 @@
                 <StackPanel Visibility="{Binding SelectedTab.Key, Converter={StaticResource KindVis}, ConverterParameter=Home}">
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="系统信息" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="软件信息" />
                             <DockPanel Style="{StaticResource AppleRow}">
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="版本" />
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Right" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding Version}" />
@@ -192,12 +192,12 @@
                             </DockPanel>
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <DockPanel Style="{StaticResource AppleRow}">
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="视觉引擎" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="识别引擎" />
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Right" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding EngineInfo}" />
                             </DockPanel>
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <DockPanel Style="{StaticResource AppleRow}">
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="授权" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="授权状态" />
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Right" Foreground="{StaticResource TextSecondaryBrush}" Text="{Binding License}" />
                             </DockPanel>
                         </StackPanel>
@@ -205,7 +205,7 @@
 
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="现场接了多少东西" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="现在接上了哪些设备" />
                             <WrapPanel Margin="14,4,14,12">
                                 <Border Style="{StaticResource AppleStatusPill}" Background="{StaticResource AccentSoftBrush}" Margin="0,0,8,6">
                                     <TextBlock Text="{Binding FlowCountText}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
@@ -234,13 +234,13 @@
 
                     <Border Style="{StaticResource AppleGuideCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleGuideTitle}" Text="细参数回各自页面改" />
-                            <TextBlock Style="{StaticResource AppleGuideText}" Text="这一页只做运行和粗调；改步骤、加算子、改相机具体参数，点下面的按钮过去。" />
+                            <TextBlock Style="{StaticResource AppleGuideTitle}" Text="细节参数去各自页面改" />
+                            <TextBlock Style="{StaticResource AppleGuideText}" Text="这一页只管跑起来和粗调；要改步骤、加功能、改相机参数，点下面的按钮过去。" />
                             <WrapPanel Margin="0,8,0,0">
                                 <Button Style="{StaticResource AppleBtn}" Content="流程页（改步骤和参数）" Command="{Binding GoFlowPageCmd}" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="相机页" Command="{Binding GoCameraPageCmd}" Margin="8,0,0,0" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="通讯页" Command="{Binding GoCommPageCmd}" Margin="8,0,0,0" />
-                                <Button Style="{StaticResource AppleBtnSecondary}" Content="运控页" Command="{Binding GoMotionPageCmd}" Margin="8,0,0,0" />
+                                <Button Style="{StaticResource AppleBtnSecondary}" Content="机械页" Command="{Binding GoMotionPageCmd}" Margin="8,0,0,0" />
                             </WrapPanel>
                         </StackPanel>
                     </Border>
@@ -250,7 +250,7 @@
                 <StackPanel Visibility="{Binding SelectedTab.Key, Converter={StaticResource KindVis}, ConverterParameter=Flow}">
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="挑一个流程来跑" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="挑一道流程来跑" />
                             <WrapPanel Margin="14,0,14,10">
                                 <Button Style="{StaticResource AppleBtn}" Content="▶▶ 全部运行" Command="{Binding FlowVm.RunCmd}" Margin="0,0,8,6" />
                                 <Button Style="{StaticResource AppleBtn}" Content="▶ 单步运行" Command="{Binding FlowVm.StepRunCmd}" Margin="0,0,8,6" />
@@ -285,7 +285,7 @@
                 <StackPanel Visibility="{Binding SelectedTab.Key, Converter={StaticResource KindVis}, ConverterParameter=Camera}">
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="连接与采集" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="连相机、拍照" />
                             <DockPanel Style="{StaticResource AppleRow}">
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用哪台相机" />
                                 <ComboBox Style="{StaticResource AppleComboBox}" Width="240" HorizontalAlignment="Left"
@@ -301,7 +301,7 @@
                             <Rectangle Style="{StaticResource AppleDivider}" />
                             <WrapPanel Margin="14,0,14,10">
                                 <Button Style="{StaticResource AppleBtn}" Content="连接" Command="{Binding CameraVm.ConnectCmd}" Margin="0,0,8,6" />
-                                <Button Style="{StaticResource AppleBtn}" Content="开始采集 / 抓一张" Command="{Binding CameraVm.StartCmd}" Margin="0,0,8,6" />
+                                <Button Style="{StaticResource AppleBtn}" Content="开始拍 / 抓一张" Command="{Binding CameraVm.StartCmd}" Margin="0,0,8,6" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="停止" Command="{Binding CameraVm.StopCmd}" Margin="0,0,8,6" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="去相机页" Command="{Binding GoCameraPageCmd}" Margin="0,0,8,6" />
                             </WrapPanel>
@@ -342,7 +342,7 @@
                 <StackPanel Visibility="{Binding SelectedTab.Key, Converter={StaticResource KindVis}, ConverterParameter=Comm}">
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="连通道" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="连设备通道" />
                             <DockPanel Style="{StaticResource AppleRow}">
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用哪个通道" />
                                 <ComboBox Style="{StaticResource AppleComboBox}" Width="220" HorizontalAlignment="Left"
@@ -413,11 +413,11 @@
                 <StackPanel Visibility="{Binding SelectedTab.Key, Converter={StaticResource KindVis}, ConverterParameter=Motion}">
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="轴（真实驱动硬件）" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="轴（真的会动电机）" />
                             <DockPanel Style="{StaticResource AppleRow}" LastChildFill="False">
-                                <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Left" Text="寸动步长" ToolTip="点一次「寸动」，轴走多远" />
+                                <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Left" Text="点一下走多远" ToolTip="点一次「寸动」，轴走多远" />
                                 <TextBox Style="{StaticResource AppleTextField}" Width="70" Text="{Binding InchStep}" />
-                                <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Left" Text="  JOG 步长" Margin="14,0,0,0" />
+                                <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Left" Text="  点动步长" Margin="14,0,0,0" />
                                 <TextBox Style="{StaticResource AppleTextField}" Width="70" Text="{Binding JogStep}" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="去运控页" Command="{Binding GoMotionPageCmd}" DockPanel.Dock="Right" Margin="12,0,0,0" />
                             </DockPanel>
@@ -429,7 +429,7 @@
 
                     <Border Style="{StaticResource AppleGroupCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="IO（输入只读 · 输出可切换）" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="开关量（输入只能看 · 输出能控制）" />
                             <ListBox ItemsSource="{Binding DebugIo}" ItemTemplate="{StaticResource DebugIoTemplate}"
                                      Style="{StaticResource AppleListBox}" BorderThickness="0" />
                         </StackPanel>

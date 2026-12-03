@@ -22,7 +22,7 @@ public sealed class MqttLink : ICommLink
         var factory = new MqttFactory();
         _client = factory.CreateMqttClient();
         _client.ApplicationMessageReceivedAsync += OnMsg;
-        _client.DisconnectedAsync += e => { IsOpen = false; Log?.Invoke("[MQTT] 断开"); return Task.CompletedTask; };
+        _client.DisconnectedAsync += e => { IsOpen = false; Log?.Invoke("[MQTT] 已断开"); return Task.CompletedTask; };
 
         string host = string.IsNullOrWhiteSpace(c.NetIp) ? "localhost" : c.NetIp;
         int port = int.TryParse(c.NetPort, out var p) && p > 0 ? p : 1883;
@@ -36,15 +36,15 @@ public sealed class MqttLink : ICommLink
         {
             await _client.ConnectAsync(builder.Build(), ct);
             IsOpen = _client.IsConnected;
-            Log?.Invoke($"[MQTT] 已连接 {host}:{port}");
+            Log?.Invoke($"[MQTT] 已连上 {host}:{port}");
             if (!string.IsNullOrWhiteSpace(c.SubTopics))
             {
                 foreach (var t in c.SubTopics.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     await _client.SubscribeAsync(t);
-                Log?.Invoke($"[MQTT] 已订阅 {c.SubTopics}");
+                Log?.Invoke($"[MQTT] 已订阅这些消息：{c.SubTopics}");
             }
         }
-        catch (Exception ex) { IsOpen = false; Log?.Invoke("[MQTT 连接错误] " + ex.Message); }
+        catch (Exception ex) { IsOpen = false; Log?.Invoke("[MQTT] 连不上：" + ex.Message); }
     }
 
     private Task OnMsg(MqttApplicationMessageReceivedEventArgs e)
@@ -64,7 +64,7 @@ public sealed class MqttLink : ICommLink
             .WithQualityOfServiceLevel(MQTTnet.Protocol.MqttQualityOfServiceLevel.AtLeastOnce)
             .Build();
         await _client.PublishAsync(msg);
-        Log?.Invoke($"[发布] -> {topic} : {text}");
+        Log?.Invoke($"[已发出] 主题 {topic}：{text}");
     }
 
     public async Task DisconnectAsync()

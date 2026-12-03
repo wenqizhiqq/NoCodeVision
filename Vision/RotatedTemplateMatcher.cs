@@ -277,21 +277,22 @@ public class RotatedTemplateMatcher : IDisposable
         catch (DllNotFoundException ex)
         {
             throw new InvalidOperationException(
-                "无法加载 GrayModelNative.dll。请确保以下文件与程序可执行文件(GrayMatch.Wpf.exe)位于同一目录：\n" +
+                "找模板要用的一个程序文件（GrayModelNative.dll）没找到。\n" +
+                "请把下面这些文件放到本软件所在的同一个文件夹里：\n" +
                 "  GrayModelNative.dll\n  opencv_world480.dll\n" +
                 "  vcruntime140.dll、vcruntime140_1.dll、msvcp140.dll、concrt140.dll、vcomp140.dll\n" +
-                "（后几个是 VC++ 2022 运行库；若目标电脑没装 Visual Studio 或 VC++ 可再发行包就会缺失，\n" +
-                " 会导致 GrayModelNative.dll 加载失败。请从开发机的输出目录把整个文件夹一起拷贝。）\n" +
-                "原始错误：" + ex.Message, ex);
+                "（后面几个是微软运行库。装软件的那台电脑如果没装过这些就会缺，\n" +
+                " 缺了上面那个文件也打不开。最简单的办法：把整个程序文件夹一起拷过去。）\n" +
+                "出错原因：" + ex.Message, ex);
         }
         catch (BadImageFormatException ex)
         {
             throw new InvalidOperationException(
-                "GrayModelNative.dll 加载失败：很可能是 32 位 / 64 位不匹配。本程序需要 64 位 Windows，" +
-                "且 GrayModelNative.dll 为 x64 版本，请将程序以 x64 运行。\n原始错误：" + ex.Message, ex);
+                "这个程序文件（GrayModelNative.dll）打不开，多半是 32 位和 64 位对不上。\n" +
+                "本软件只能在 64 位 Windows 上、按 64 位方式运行。\n出错原因：" + ex.Message, ex);
         }
         if (handle == IntPtr.Zero)
-            throw new InvalidOperationException("Failed to create native matcher.");
+            throw new InvalidOperationException("启动模板匹配功能失败。");
 
         try
         {

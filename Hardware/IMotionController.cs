@@ -60,7 +60,7 @@ public sealed class AxisState
     public double Position { get; set; }
     public string Unit { get; set; } = "mm";
     public bool Enabled { get; set; }
-    public string Status => Enabled ? "使能" : "禁用";
+    public string Status => Enabled ? "已给电" : "已断电";
 }
 
 /// <summary>IO 实时状态。</summary>

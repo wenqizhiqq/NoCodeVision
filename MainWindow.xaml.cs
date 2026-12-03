@@ -10,7 +10,7 @@ public partial class MainWindow : Window
 {
     private readonly UserControl[] _views;
     private readonly Button[] _navButtons;
-    private static readonly string[] PageNames = { "项目", "相机", "运控", "通讯", "变量", "流程", "工程师", "操作员", "说明书" };
+    private static readonly string[] PageNames = { "项目", "相机", "机械", "通讯", "变量", "流程", "工程师", "操作员", "说明书" };
 
     /// <summary>当前主窗口（其他页面要跳转时用）。</summary>
     public static MainWindow? Current { get; private set; }
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
     private void UpdateSaveStatus()
     {
         if (UiState.LastSaveTime == DateTime.MinValue)
-            SaveStatusText.Text = "配置自动保存中（首次保存稍后触发）";
+            SaveStatusText.Text = "改动会自动保存（稍等一下）";
         else
             SaveStatusText.Text = "已自动保存 · " + UiState.LastSaveTime.ToString("HH:mm:ss");
     }

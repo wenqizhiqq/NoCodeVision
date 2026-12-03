@@ -27,7 +27,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <ctrl:AppleMasterList Grid.Column="0" Header="通讯配置" HeaderIcon="📡"
+        <ctrl:AppleMasterList Grid.Column="0" Header="通讯设置" HeaderIcon="📡"
                               ItemsSource="{Binding Configs}"
                               SelectedItem="{Binding SelectedConfig}"
                               AddCommand="{Binding AddCmd}"
@@ -42,7 +42,7 @@
                 <!-- 通讯类型 -->
                 <Border Style="{StaticResource AppleGroupCard}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="通讯类型" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="用哪种方式连" />
                         <ListBox ItemsSource="{Binding CommTypes}" SelectedItem="{Binding SelectedConfig.CommType}"
                                  Style="{StaticResource ApplePillList}" Margin="10,0,10,12" />
                     </StackPanel>
@@ -61,7 +61,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="串口参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="串口设置（老式 COM 口）" />
                         <TextBlock Style="{StaticResource AppleLabel}" Margin="14,8,14,6" Text="端口" />
                         <ListBox ItemsSource="{Binding PortOptions}" SelectedItem="{Binding SelectedConfig.Port}"
                                  Style="{StaticResource ApplePillList}" Margin="10,0,10,10" />
@@ -107,7 +107,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="网口参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="网线设置（以太网）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="IP 地址" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -175,7 +175,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="Modbus-TCP 参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="Modbus-TCP 设置（读写 PLC 最常用）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="从站 IP" ToolTip="对方设备（PLC/触摸屏）在网络里的地址" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -187,10 +187,10 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="单元 ID" ToolTip="一台设备里多个从站时用来区分编号，常见填 1" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="从站编号（单元 ID）" ToolTip="一台设备里多个从站时用来区分编号，常见填 1" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="从站号，一般 1" DockPanel.Dock="Right" Text="{Binding SelectedConfig.UnitId, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
-                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 地址 [数量] 读保持寄存器；w 地址 值… 写；c 地址 0/1 写线圈；i 地址 [数量] 读输入寄存器。" />
+                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 地址 [数量] = 读寄存器；w 地址 值… = 写；c 地址 0/1 = 写线圈（当开关用）；i 地址 [数量] = 读输入寄存器。" />
                     </StackPanel>
                 </Border>
 
@@ -207,7 +207,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="MQTT 参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="MQTT 设置（消息中转站）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="Broker IP" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -219,7 +219,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="客户端 ID" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="设备编号（客户端 ID）" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="客户端 ID，不能和别人重复" DockPanel.Dock="Right" Text="{Binding SelectedConfig.ClientId, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -234,12 +234,12 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="发布主题" ToolTip="MQTT 的频道名：发的主题和对方订阅的主题必须同名才收得到" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="发送频道（发布主题）" ToolTip="MQTT 的频道名：发的主题和对方订阅的主题必须同名才收得到" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="发的主题，比如 vision/result" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Topic, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="订阅主题" ToolTip="MQTT 的频道名：订阅了才能收到对方发来的消息" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="接收频道（订阅主题）" ToolTip="MQTT 的频道名：订阅了才能收到对方发来的消息" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="要收的主题，多个用逗号分开" DockPanel.Dock="Right" Text="{Binding SelectedConfig.SubTopics, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="连接后自动订阅「订阅主题」（逗号分隔）；发送框内容发布到「发布主题」。" />
@@ -259,14 +259,14 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="HTTP / REST 参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="HTTP 接口设置" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="URL" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="完整地址，比如 http://192.168.1.20:8080/api" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Url, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="方法" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="请求方式" />
                             <ComboBox Style="{StaticResource AppleComboBox}" DockPanel.Dock="Right" SelectedValue="{Binding SelectedConfig.Method}" SelectedValuePath="Content" MinWidth="120">
                                 <ComboBoxItem Content="GET" />
                                 <ComboBoxItem Content="POST" />
@@ -291,7 +291,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="WebSocket 参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="WebSocket 设置（双向长连接）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="URL" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="完整地址，比如 http://192.168.1.20:8080/api" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Url, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -313,7 +313,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="西门子 S7 参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="西门子 PLC 设置（S7）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="PLC IP" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -355,7 +355,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="三菱 MC（3E 帧）参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="三菱 PLC 设置（MC 协议）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="PLC IP" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -367,7 +367,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="默认软元件" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="默认地址（PLC 里的编号）" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="元素/变量名，比如 DB1.DBW0" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Element, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
@@ -375,7 +375,7 @@
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="站号" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="站号，比如 1" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Station, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
-                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 软元件地址 [数量] 读；w 软元件地址 值… 写（如 r D100 5 / w D100 1234）。" />
+                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 地址 [个数] 表示读；w 地址 数值… 表示写（例如 r D100 5 就是读 D100 开始的 5 个）。" />
                     </StackPanel>
                 </Border>
 
@@ -392,7 +392,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="欧姆龙 FINS（UDP）参数" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="欧姆龙 PLC 设置（FINS）" />
                         <DockPanel Style="{StaticResource AppleRow}">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="PLC IP" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="IP，比如 192.168.1.10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.NetIp, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
@@ -404,27 +404,27 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="目标节点" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="对方节点号" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="目标节点号，比如 12" DockPanel.Dock="Right" Text="{Binding SelectedConfig.FinsDna, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="源节点" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="本机节点号" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="源节点号，比如 10" DockPanel.Dock="Right" Text="{Binding SelectedConfig.FinsSna, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="默认软元件" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="默认地址（PLC 里的编号）" />
                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="元素/变量名，比如 DB1.DBW0" DockPanel.Dock="Right" Text="{Binding SelectedConfig.Element, UpdateSourceTrigger=PropertyChanged}" MinWidth="150" />
                         </DockPanel>
-                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 软元件地址 [数量] 读；w 软元件地址 值… 写（如 r D100 5 / w D100 1234）。" />
+                        <TextBlock Style="{StaticResource AppleSubLabel}" Margin="14,6,14,8" Text="发送命令：r 地址 [个数] 表示读；w 地址 数值… 表示写（例如 r D100 5 就是读 D100 开始的 5 个）。" />
                     </StackPanel>
                 </Border>
 
         <!-- 调试终端 -->
                 <Border Style="{StaticResource AppleGroupCard}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="调试终端" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="发消息试试（调试窗口）" />
                         <DockPanel Style="{StaticResource AppleRow}" LastChildFill="True">
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="连接状态" />
                             <Border DockPanel.Dock="Right">
@@ -460,8 +460,8 @@
                                 <Button Style="{StaticResource AppleBtn}" Content="连接" Command="{Binding ConnectCmd}" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="断开" Command="{Binding DisconnectCmd}" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="发送" Command="{Binding SendCmd}" />
-                                <Button Style="{StaticResource AppleBtnSecondary}" Content="扫描" Command="{Binding AutoScanCmd}" />
-                                <Button Style="{StaticResource AppleBtnSecondary}" Content="清屏" Command="{Binding ClearLogCmd}" />
+                                <Button Style="{StaticResource AppleBtnSecondary}" Content="扫描端口" Command="{Binding AutoScanCmd}" />
+                                <Button Style="{StaticResource AppleBtnSecondary}" Content="清空" Command="{Binding ClearLogCmd}" />
                             </StackPanel>
                             <TextBox Style="{StaticResource AppleTextField}" HorizontalAlignment="Stretch" TextAlignment="Left"
                                      MinWidth="120" Text="{Binding SendText, UpdateSourceTrigger=PropertyChanged}"

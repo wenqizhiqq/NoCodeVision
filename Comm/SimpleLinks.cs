@@ -30,7 +30,7 @@ public sealed class UdpLink : ICommLink
         if (c.Broadcast) _client.EnableBroadcast = true;
         IsOpen = true;
         var local = (IPEndPoint)_client.Client.LocalEndPoint;
-        Log?.Invoke($"[UDP] 本地端口 {local.Port} 就绪，目标 {c.NetIp}:{c.NetPort}{(c.Broadcast ? "（广播）" : "")}");
+        Log?.Invoke($"[UDP] 本机端口 {local.Port} 已经准备好，发给 {c.NetIp}:{c.NetPort}{(c.Broadcast ? "（广播）" : "")}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
         await Task.CompletedTask;
@@ -48,7 +48,7 @@ public sealed class UdpLink : ICommLink
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[UDP 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[UDP] 收数据出错：" + ex.Message); }
     }
 
     public async Task SendAsync(string text)
@@ -94,7 +94,7 @@ public sealed class ModbusTcpLink : ICommLink
         await _tcp.ConnectAsync(IPAddress.Parse(c.NetIp), int.Parse(c.NetPort), ct);
         _stream = _tcp.GetStream();
         IsOpen = true;
-        Log?.Invoke($"[Modbus-TCP] 已连接 {c.NetIp}:{c.NetPort} 单元ID={c.UnitId}");
+        Log?.Invoke($"[Modbus] 已连上 {c.NetIp}:{c.NetPort}，设备号 {c.UnitId}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
     }
@@ -115,23 +115,23 @@ public sealed class ModbusTcpLink : ICommLink
                 got = await ReadExact(_stream, buf, 6, len, ct);
                 if (got < len) break;
                 int func = buf[7];
-                if (func >= 0x80) { Log?.Invoke($"[Modbus 异常] 功能 {buf[7]:X2} 错误码 {buf[8]:X2}"); continue; }
+                if (func >= 0x80) { Log?.Invoke($"[Modbus 出错] 功能码 {buf[7]:X2}，错误码 {buf[8]:X2}"); continue; }
                 if (func is 0x03 or 0x04)
                 {
                     int bc = buf[8];
                     var vals = new System.Collections.Generic.List<ushort>();
                     for (int i = 0; i + 1 < bc; i += 2)
                         vals.Add((ushort)((buf[9 + i] << 8) | buf[10 + i]));
-                    DataReceived?.Invoke($"[读取] 功能 {func:X2} : {string.Join(",", vals)}");
+                    DataReceived?.Invoke($"[收到] 功能码 {func:X2} 的数据：{string.Join(",", vals)}");
                 }
                 else
                 {
-                    DataReceived?.Invoke($"[响应] 功能 {func:X2}");
+                    DataReceived?.Invoke($"[收到] 功能码 {func:X2} 的回复");
                 }
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[Modbus 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[Modbus] 收数据出错：" + ex.Message); }
     }
 
     private static async Task<int> ReadExact(Stream s, byte[] buf, int offset, int count, CancellationToken ct)
@@ -176,7 +176,7 @@ public sealed class ModbusTcpLink : ICommLink
                 ushort cnt = parts.Length > 2 ? ushort.Parse(parts[2]) : (ushort)1;
                 byte func = cmd == "r" ? (byte)0x03 : (byte)0x04;
                 await SendPdu(func, new byte[] { func, (byte)(addr >> 8), (byte)(addr & 0xFF), (byte)(cnt >> 8), (byte)(cnt & 0xFF) });
-                Log?.Invoke($"[发送] 读寄存器 地址{addr} 数量{cnt}");
+                Log?.Invoke($"[发送] 读寄存器，地址 {addr}，一共 {cnt} 个");
             }
             else if (cmd == "w") // 写：w addr val [val2...]  多个走 FC16，单个走 FC06
             {
@@ -194,21 +194,21 @@ public sealed class ModbusTcpLink : ICommLink
                     foreach (var v in vals) { pdu.Add((byte)(v >> 8)); pdu.Add((byte)(v & 0xFF)); }
                     await SendPdu(0x10, pdu.ToArray());
                 }
-                Log?.Invoke($"[发送] 写寄存器 地址{addr} 值{string.Join(",", vals)}");
+                Log?.Invoke($"[发送] 写寄存器，地址 {addr}，值 {string.Join(",", vals)}");
             }
             else if (cmd == "c") // 写单个线圈  c addr 0|1
             {
                 ushort addr = ushort.Parse(parts[1]);
                 ushort on = (ushort)(int.Parse(parts[2]) != 0 ? 0xFF00 : 0x0000);
                 await SendPdu(0x05, new byte[] { 0x05, (byte)(addr >> 8), (byte)(addr & 0xFF), (byte)(on >> 8), (byte)(on & 0xFF) });
-                Log?.Invoke($"[发送] 写线圈 地址{addr} ={parts[2]}");
+                Log?.Invoke($"[发送] 写线圈，地址 {addr}，值 {parts[2]}");
             }
             else
             {
-                Log?.Invoke("[提示] 命令: r 地址 [数量] | w 地址 值... | c 地址 0/1 | i 地址 [数量]");
+                Log?.Invoke("[提示] 这样输入：r 地址 [个数] 读；w 地址 数值... 写；c 地址 0/1 开关；i 地址 [个数] 读输入寄存器");
             }
         }
-        catch (Exception ex) { Log?.Invoke("[Modbus 命令错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[Modbus] 指令出错：" + ex.Message); }
     }
 
     public async Task DisconnectAsync()
@@ -238,7 +238,7 @@ public sealed class HttpClientLink : ICommLink
     {
         _cfg = c;
         IsOpen = true;
-        Log?.Invoke($"[HTTP] 已就绪 方法={c.Method} Url={c.Url}");
+        Log?.Invoke($"[HTTP] 已经准备好，方式是 {c.Method}，网址 {c.Url}");
     }
 
     public async Task SendAsync(string text)
@@ -246,7 +246,7 @@ public sealed class HttpClientLink : ICommLink
         if (_cfg == null) return;
         string url = text.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? text : _cfg.Url;
-        if (string.IsNullOrWhiteSpace(url)) { Log?.Invoke("[HTTP] 未配置 Url"); return; }
+        if (string.IsNullOrWhiteSpace(url)) { Log?.Invoke("[HTTP] 还没填网址"); return; }
         try
         {
             HttpResponseMessage resp = _cfg.Method.ToUpperInvariant() switch
@@ -261,7 +261,7 @@ public sealed class HttpClientLink : ICommLink
             Log?.Invoke($"[HTTP] {(int)resp.StatusCode} {resp.ReasonPhrase}");
             DataReceived?.Invoke($"[{resp.StatusCode}] {body}");
         }
-        catch (Exception ex) { Log?.Invoke("[HTTP 错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[HTTP] 出错：" + ex.Message); }
     }
 
     public async Task DisconnectAsync() { IsOpen = false; await Task.CompletedTask; }
@@ -287,7 +287,7 @@ public sealed class WebSocketLink : ICommLink
         _ws = new ClientWebSocket();
         await _ws.ConnectAsync(new Uri(c.Url), ct);
         IsOpen = _ws.State == WebSocketState.Open;
-        Log?.Invoke($"[WebSocket] 已连接 {c.Url}");
+        Log?.Invoke($"[WebSocket] 已连上 {c.Url}");
         _cts = new CancellationTokenSource();
         _ = ReceiveLoop(_cts.Token);
     }
@@ -311,7 +311,7 @@ public sealed class WebSocketLink : ICommLink
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Log?.Invoke("[WebSocket 接收错误] " + ex.Message); }
+        catch (Exception ex) { Log?.Invoke("[WebSocket] 收数据出错：" + ex.Message); }
     }
 
     public async Task SendAsync(string text)

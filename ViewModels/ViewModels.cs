@@ -311,7 +311,7 @@ public class VisionFlowStep : ViewModelBase
 
     public string FitMethod { get => _fitMethod; set => SetField(ref _fitMethod, value); }
 
-    private string _fitMethod = "抗干扰(权重)";
+    private string _fitMethod = "抗干扰（按边的强弱加权）";
 
 
 
@@ -1452,41 +1452,41 @@ public class ProjectExample
     {
         return new ObservableCollection<ProjectExample>
         {
-            new ProjectExample { Id = "ex_cam_mqtt", Name = "视觉定位检测（相机+MQTT）", Description = "相机软触发·灰度匹配定位·MQTT 上报", CameraName = "Camera_1", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.10:1883",
-                LongDescription = "工业零件视觉定位：相机软触发采集，灰度模板匹配定位基准，几何测量孔径，缺陷检测后通过 MQTT 上报结果至上位机/MES。适用于上下料对位、装配定位、来料纠偏。",
-                Features = { "模板匹配", "几何测量", "缺陷检测", "MQTT上报" } },
+            new ProjectExample { Id = "ex_cam_mqtt", Name = "视觉定位检测（相机 + MQTT 上报）", Description = "拍一张找位置，再把结果报出去", CameraName = "Camera_1", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.10:1883",
+                LongDescription = "让相机拍一张，按提前存好的样子找到工件在哪、转了多少度；再量孔径、看有没有瑕疵，最后把结果用 MQTT 发给上位机。适合上下料对位、装配定位、来料纠偏。",
+                Features = { "找图案定位", "量尺寸", "查瑕疵", "MQTT 上报" } },
 
-            new ProjectExample { Id = "ex_file_tcp", Name = "离线图片批量检测（读文件+网口）", Description = "文件夹批量质检·差异比对·网口回传", CameraName = "Camera_2", ImageSourceType = "打开文件", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "网口", ExternalTarget = "192.168.1.100:5000",
-                LongDescription = "离线图片批量质检：从文件夹读取样本图，图像增强后差异比对缺陷，统计良率，网口回传汇总结果。适用于来料抽检、实验室复检、归档分析。",
-                Features = { "批量检测", "缺陷比对", "良率统计", "网口回传" } },
+            new ProjectExample { Id = "ex_file_tcp", Name = "离线图片批量检查（读文件夹 + 网口）", Description = "整个文件夹的图批量查，结果从网口发回", CameraName = "Camera_2", ImageSourceType = "打开文件", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "网口", ExternalTarget = "192.168.1.100:5000",
+                LongDescription = "不用接相机：从文件夹一张张读图，先把图修清楚一点，再和标准图比出不一样的地方，统计合格率，最后把汇总结果从网口发回去。适合来料抽检、实验室复检、事后分析。",
+                Features = { "批量检查", "和标准图比对", "统计合格率", "网口回传" } },
 
-            new ProjectExample { Id = "ex_hw_plc", Name = "硬件触发产线飞拍（相机+PLC串口）", Description = "编码器硬触发·飞拍定位·PLC 串口下发", CameraName = "LineCam", ImageSourceType = "采集相机", TriggerType = "硬件触发", SendResultToExternal = true, ExternalChannel = "串口", ExternalTarget = "COM3",
-                LongDescription = "产线飞拍定位：编码器/传感器硬件触发相机，飞拍抓取工件，定位后通过串口下发坐标给 PLC 执行分拣。适用于传送带高速定位、动态对位。",
-                Features = { "硬件触发", "飞拍定位", "PLC串口" } },
+            new ProjectExample { Id = "ex_hw_plc", Name = "产线飞拍（传感器触发 + PLC 串口）", Description = "传感器一给信号就拍，位置算好从串口发给 PLC", CameraName = "LineCam", ImageSourceType = "采集相机", TriggerType = "硬件触发", SendResultToExternal = true, ExternalChannel = "串口", ExternalTarget = "COM3",
+                LongDescription = "工件在传送带上走过来时，传感器（或编码器）给相机一个信号，相机立刻抓拍；算出工件坐标后通过串口发给 PLC 去分拣。适合传送带上高速移动的工件。",
+                Features = { "传感器触发", "边走边拍", "PLC 串口" } },
 
-            new ProjectExample { Id = "ex_cam_udp", Name = "几何尺寸测量（相机+UDP）", Description = "多特征测量·SPC 统计·UDP 广播", CameraName = "Camera_3", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "UDP", ExternalTarget = "192.168.1.50:6000",
-                LongDescription = "精密尺寸测量：相机采集，多特征几何测量（孔径/边距/角度），SPC 统计过程控制，UDP 广播测量值至 SCADA。适用于机加工件全检。",
-                Features = { "多特征测量", "SPC统计", "UDP广播" } },
+            new ProjectExample { Id = "ex_cam_udp", Name = "尺寸测量（相机 + UDP 上报）", Description = "一次量好几个尺寸，结果用 UDP 发出去", CameraName = "Camera_3", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "UDP", ExternalTarget = "192.168.1.50:6000",
+                LongDescription = "相机拍图后一次量好几个尺寸（孔径、边距、角度），再把测量值做成趋势统计，最后用 UDP 把数据发给车间系统。适合机加工件全检。",
+                Features = { "量多个尺寸", "趋势统计", "UDP 广播" } },
 
-            new ProjectExample { Id = "ex_ocr_mqtt", Name = "字符识别 OCR（相机+MQTT）", Description = "OCR 识别·MES 校验·MQTT 回传", CameraName = "Camera_OCR", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.20:1883",
-                LongDescription = "条码/字符识别：相机采集，OCR 识别产品批次号与二维码，与 MES 比对校验，MQTT 回传识别结果。适用于追溯、防错、出库核验。",
-                Features = { "OCR识别", "MES校验", "MQTT回传" } },
+            new ProjectExample { Id = "ex_ocr_mqtt", Name = "认字读码（相机 + MQTT 上报）", Description = "认产品上的字和二维码，再和系统核对", CameraName = "Camera_OCR", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.20:1883",
+                LongDescription = "相机拍图后认出产品批次号和二维码，和车间管理系统（MES）里的记录核对，核对结果用 MQTT 发回去。适合追溯、防错、出库核对。",
+                Features = { "认字读码", "和 MES 核对", "MQTT 回传" } },
 
-            new ProjectExample { Id = "ex_sort_net", Name = "颜色缺陷分拣（相机+网口）", Description = "颜色分析·缺陷检测·分拣控制", CameraName = "Camera_Sort", ImageSourceType = "采集相机", TriggerType = "硬件触发", SendResultToExternal = true, ExternalChannel = "网口", ExternalTarget = "192.168.1.30:6001",
-                LongDescription = "颜色分拣：硬件触发采集，颜色空间分析加缺陷检测，按等级通过网口下发分拣指令给执行机构。适用于食品、零件、物料分拣。",
-                Features = { "颜色分析", "缺陷检测", "分拣控制" } },
+            new ProjectExample { Id = "ex_sort_net", Name = "颜色分拣（相机 + 网口）", Description = "看颜色、查瑕疵，按等级分开", CameraName = "Camera_Sort", ImageSourceType = "采集相机", TriggerType = "硬件触发", SendResultToExternal = true, ExternalChannel = "网口", ExternalTarget = "192.168.1.30:6001",
+                LongDescription = "工件过来时硬件触发拍照，先看颜色、再查表面瑕疵，按等级从网口给分拣机构发指令。适合食品、零件、物料分拣。",
+                Features = { "看颜色", "查瑕疵", "发分拣指令" } },
 
-            new ProjectExample { Id = "ex_multi_cam", Name = "多相机拼接检测（双相机+MQTT）", Description = "双相机同步·全景拼接·MQTT 上报", CameraName = "Camera_L/Camera_R", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.40:1883",
-                LongDescription = "大幅面拼接：左右双相机同步采集，图像拼接合成全景，模板匹配与缺陷检测覆盖整幅面。适用于大幅面板、布匹、卷材检测。",
-                Features = { "双相机拼接", "全景合成", "MQTT上报" } },
+            new ProjectExample { Id = "ex_multi_cam", Name = "双相机拼图检测（两台相机 + MQTT）", Description = "左右两台相机一起拍，拼成一整张再看", CameraName = "Camera_L/Camera_R", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.40:1883",
+                LongDescription = "左右两台相机同时拍，先拼成一整张大图，再在这张大图上找图案、查瑕疵。适合大幅面板材、布匹、卷材。",
+                Features = { "两台相机拼图", "整张一起看", "MQTT 上报" } },
 
-            new ProjectExample { Id = "ex_count_udp", Name = "目标计数统计（读文件夹+UDP）", Description = "目标计数·正反面判定·UDP 上报", CameraName = "Camera_Cnt", ImageSourceType = "打开文件夹", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "UDP", ExternalTarget = "192.168.1.60:7000",
-                LongDescription = "物件计数：从图像/视频流中检测并计数目标数量，区分正反面，统计日产量，UDP 上报计数器。适用于流水线计数、盘点。",
-                Features = { "目标计数", "正反面区分", "UDP上报" } },
+            new ProjectExample { Id = "ex_count_udp", Name = "数个数统计（读文件夹 + UDP）", Description = "数一数有几个，分正反面，再把数量报出去", CameraName = "Camera_Cnt", ImageSourceType = "打开文件夹", TriggerType = "软件触发", SendResultToExternal = true, ExternalChannel = "UDP", ExternalTarget = "192.168.1.60:7000",
+                LongDescription = "从图片里把目标一个个找出来数个数，顺便分正反面，统计当天产量，用 UDP 把数量发出去。适合流水线计数、盘点。",
+                Features = { "数个数", "分正反面", "UDP 上报" } },
 
-            new ProjectExample { Id = "ex_calib_local", Name = "模板与精度标定（相机+本地）", Description = "模板建立·精度标定·本地存储", CameraName = "Camera_Cal", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = false, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.10:1883",
-                LongDescription = "模板与标定：采集标准件建立模板与标定参数，灰度/角度标定，生成可复用的检测工程基线。适用于新项目初始化、精度标定、基线发布。",
-                Features = { "模板建立", "精度标定", "本地存储" } },
+            new ProjectExample { Id = "ex_calib_local", Name = "建模板、校准尺寸（相机 + 本机保存）", Description = "先存好标准样子，再算好像素和毫米怎么换", CameraName = "Camera_Cal", ImageSourceType = "采集相机", TriggerType = "软件触发", SendResultToExternal = false, ExternalChannel = "MQTT", ExternalTarget = "192.168.1.10:1883",
+                LongDescription = "拿标准件拍图、存成模板，同时算好「一个像素等于多少毫米」的换算关系，形成一套能反复用的检测底子。适合新项目开始、精度校准、基线发布。",
+                Features = { "存模板", "算像素换算", "存在本机" } },
         };
     }
 
@@ -1587,7 +1587,7 @@ public class ProjectExample
 
                 var s2 = new List<VisionFlowStep>();
                 var c2 = MkStep(1, "拍张照片", "采集模板图", "ImageCapture", captureMode, "采", 5000); c2.CaptureMode = captureMode; s2.Add(c2);
-                s2.Add(MkStep(2, "ROI设置", "标定区域", "RoiSet", "ROI 80,60,160,120", "区"));
+                s2.Add(MkStep(2, "框出检测区域", "标定区域", "RoiSet", "ROI 80,60,160,120", "区"));
                 s2.Add(MkStep(3, "模板保存", "保存模板", "TemplateSave", "保存灰度模板", "模"));
                 s2.Add(MkStep(4, "参数校验", "校验参数", "Verify", "校验匹配阈值", "验"));
                 flows.Add(MkFlow("模板校准流程", s2));
@@ -1633,7 +1633,7 @@ public class ProjectExample
             {
                 var s = new List<VisionFlowStep>();
                 var c1 = MkStep(1, "拍张照片", "采集图像", "ImageCapture", captureMode, "采", 5000); c1.CaptureMode = captureMode; s.Add(c1);
-                s.Add(MkStep(2, "ROI设置", "测量区域", "RoiSet", "ROI 50,50,200,120", "区"));
+                s.Add(MkStep(2, "框出检测区域", "测量区域", "RoiSet", "ROI 50,50,200,120", "区"));
                 var g1 = MkStep(3, "量尺寸", "圆径测量", "Measure", "圆径 / 12.00±0.05", "测"); g1.MeasureType = "圆径"; g1.NominalValue = 12.0; g1.Tolerance = 0.05; s.Add(g1);
                 var g2 = MkStep(4, "量尺寸", "边距测量", "Measure", "边距 / 45.0±0.1", "测"); g2.MeasureType = "边距"; g2.NominalValue = 45.0; g2.Tolerance = 0.1; s.Add(g2);
                 var g3 = MkStep(5, "量尺寸", "角度测量", "Measure", "角度 / 90±0.5", "测"); g3.MeasureType = "角度"; g3.NominalValue = 90.0; g3.Tolerance = 0.5; s.Add(g3);
@@ -1652,7 +1652,7 @@ public class ProjectExample
             {
                 var s = new List<VisionFlowStep>();
                 var c1 = MkStep(1, "拍张照片", "采集图像", "ImageCapture", captureMode, "采", 5000); c1.CaptureMode = captureMode; s.Add(c1);
-                s.Add(MkStep(2, "ROI设置", "字符区域", "RoiSet", "ROI 30,20,200,40", "区"));
+                s.Add(MkStep(2, "框出检测区域", "字符区域", "RoiSet", "ROI 30,20,200,40", "区"));
                 s.Add(MkStep(3, "认文字", "OCR 识别", "Ocr", "识别批次号", "字"));
                 s.Add(MkStep(4, "二维码", "读取二维码", "QrCode", "读取 QR/条码", "码"));
                 s.Add(MkStep(5, "MES校验", "比对校验", "MesCheck", "与 MES 比对", "校"));
@@ -1687,14 +1687,14 @@ public class ProjectExample
             {
                 var sl = new List<VisionFlowStep>();
                 var cl = MkStep(1, "拍张照片", "左相机采集", "ImageCapture", "Camera_L", "采", 5000); cl.CaptureMode = "采集相机"; sl.Add(cl);
-                sl.Add(MkStep(2, "ROI设置", "左区", "RoiSet", "ROI 0,0,400,300", "区"));
+                sl.Add(MkStep(2, "框出检测区域", "左区", "RoiSet", "ROI 0,0,400,300", "区"));
                 sl.Add(MkStep(3, "图里找图案", "左局部匹配", "TemplateMatch", "灰度匹配 / 左半幅", "匹"));
                 sl.Add(MkStep(4, "挑瑕疵", "左缺陷", "Defect", "左半幅缺陷", "缺"));
                 flows.Add(MkFlow("左相机流程", sl));
 
                 var sr = new List<VisionFlowStep>();
                 var cr = MkStep(1, "拍张照片", "右相机采集", "ImageCapture", "Camera_R", "采", 5000); cr.CaptureMode = "采集相机"; sr.Add(cr);
-                sr.Add(MkStep(2, "ROI设置", "右区", "RoiSet", "ROI 400,0,400,300", "区"));
+                sr.Add(MkStep(2, "框出检测区域", "右区", "RoiSet", "ROI 400,0,400,300", "区"));
                 sr.Add(MkStep(3, "图里找图案", "右局部匹配", "TemplateMatch", "灰度匹配 / 右半幅", "匹"));
                 sr.Add(MkStep(4, "挑瑕疵", "右缺陷", "Defect", "右半幅缺陷", "缺"));
                 flows.Add(MkFlow("右相机流程", sr));
@@ -1728,7 +1728,7 @@ public class ProjectExample
             {
                 var s = new List<VisionFlowStep>();
                 var c1 = MkStep(1, "拍张照片", "采集标准件", "ImageCapture", captureMode, "采", 5000); c1.CaptureMode = captureMode; s.Add(c1);
-                s.Add(MkStep(2, "ROI标定", "标定区域", "RoiSet", "ROI 标定基准", "区"));
+                s.Add(MkStep(2, "框定校准区域", "标定区域", "RoiSet", "ROI 标定基准", "区"));
                 s.Add(MkStep(3, "模板保存", "保存模板", "TemplateSave", "保存基准模板", "模"));
                 s.Add(MkStep(4, "参数固化", "固化参数", "Verify", "固化标定参数", "验"));
                 flows.Add(MkFlow("模板采集流程", s));
@@ -5389,8 +5389,26 @@ public class FlowViewModel : ViewModelBase
         ["等待延时"] = "等一会", ["子流程"] = "调子流程", ["Lua脚本"] = "写段代码", ["轴运动"] = "动轴",
         ["IO控制"] = "开关电", ["气缸动作"] = "伸缩气缸", ["结果输出"] = "报结果", ["数据保存"] = "存文件",
         ["消息提示"] = "弹提示", ["通讯指令"] = "发数据",
-        ["零样本查瑕疵"] = "一样本查瑕疵",
-    };
+    ["零样本查瑕疵"] = "一样本查瑕疵",
+
+    // 算子名统一改成大白话之后，老工程 / 示例流程里存的旧名按这张表找回新名
+    ["卡尺测量"] = "卡尺量边", ["位置补正"] = "位置跟着走（补正）", ["画ROI(跟随定位)"] = "画检查区域（跟着工件走）",
+    ["直方图"] = "明暗分布（直方图）", ["零样本"] = "零样本（不用给样子）",
+    ["精找圆"] = "精确找圆", ["精找直线"] = "精确找直线",
+    ["圆拟合"] = "把点拟合成圆", ["直线拟合"] = "把点拟合成直线",
+    ["线线计算"] = "两条线的关系", ["线圆计算"] = "线和圆的关系", ["圆圆计算"] = "两个圆的关系", ["点圆计算"] = "点和圆的关系",
+    ["平行偏移线"] = "平行线（挪一条线）", ["垂线"] = "画垂线", ["旋转计算"] = "转一下再算",
+    ["几点标定"] = "几点校准（算像素和毫米）", ["手动标定"] = "手动校准（直接填比例）", ["坐标转换"] = "坐标换算",
+    ["标量换算"] = "单位换算", ["标定检查"] = "检查校准误差",
+    ["九点平移标定"] = "九点校准（算像素和毫米）", ["五点旋转标定"] = "五点校准（找旋转中心）",
+    ["对位换算(XYR)"] = "算对位偏移（XYR）",
+    ["如果就跳"] = "如果…就跳到", ["跳转"] = "条件跳转", ["跳转到"] = "落点标记", ["多选一分流"] = "按值分几路",
+    ["计时看超时"] = "看有没有超时", ["点集"] = "收集一群点", ["公式计算"] = "算式计算", ["工具组"] = "打包成一组",
+    ["直线走两点"] = "两轴走直线", ["圆弧走一圈"] = "两轴走圆弧",
+    ["写开关量"] = "输出一个开关", ["读开关量"] = "读一个输入", ["高速比较触发"] = "到位置自动拍照",
+    ["形态学处理"] = "加粗/变细/补洞", ["金字塔缩放"] = "缩小/放大图片", ["连通域染色"] = "把每一块分开染色",
+    ["特征配准"] = "按特征点对齐", ["镜头标定"] = "镜头校准", ["去掉镜头畸变"] = "把镜头变形拉直",
+};
 
     /// <summary>「逻辑」列的旧编程词 → 大白话。执行器 switch 用的是新词，老工程载入时统一改写。</summary>
     private static readonly Dictionary<string, string> LegacyLogicNames = new()
@@ -8284,7 +8302,7 @@ public class FlowViewModel : ViewModelBase
 
                 "最小二乘" => DvFitMethod.AlgebraicLeastSquares,
 
-                "带权(按边强弱)" or "抗干扰(权重)" => DvFitMethod.WeightedLeastSquares,
+                "带权(按边强弱)" or "抗干扰（按边的强弱加权）" => DvFitMethod.WeightedLeastSquares,
 
                 _ => DvFitMethod.OrthogonalLeastSquares
 
@@ -9356,7 +9374,7 @@ public class FlowViewModel : ViewModelBase
                     step.Number1 = rbX; step.Number2 = rbY; step.Number3 = rbW; step.Number4 = rbH;
                 }
 
-                if (rbW < 2 || rbH < 2) return Fail("ROI 宽高太小，填大一点");
+                if (rbW < 2 || rbH < 2) return Fail("框的宽高太小，填大一点");
 
                 Point2f RbMap(double x, double y)
                 {
@@ -9459,7 +9477,7 @@ public class FlowViewModel : ViewModelBase
                 }
 
                 Done($"{rix},{riy},{riw},{rih}",
-                    rbUsePoly ? $"手绘 ROI：{riw}×{rih}（{rbPolyTpl.Count} 点）" : $"跟随定位 ROI：{riw}×{rih}");
+                    rbUsePoly ? $"手画的框：{riw}×{rih}（{rbPolyTpl.Count} 个点）" : $"跟着工件走的框：{riw}×{rih}");
 
                 break;
 
@@ -9768,7 +9786,7 @@ public class FlowViewModel : ViewModelBase
 
                         var c = FitOf(pts, step.FitMethod);
 
-                        Done($"圆心=({c.Center.X:F2},{c.Center.Y:F2}) 半径={c.Radius:F2}", $"圆拟合 {pts.Count}点");
+                        Done($"圆心=({c.Center.X:F2},{c.Center.Y:F2}) 半径={c.Radius:F2}", $"用 {pts.Count} 个点算的圆");
 
                         GeoPut(step, new GeoResult { HasCircle = true, Cx = c.Center.X, Cy = c.Center.Y, R = c.Radius, HasPoint = true, Px = c.Center.X, Py = c.Center.Y });
 
@@ -9782,7 +9800,7 @@ public class FlowViewModel : ViewModelBase
 
                         double a = Math.Atan2(l.Dir.Y, l.Dir.X) * 180 / Math.PI;
 
-                        Done($"过({l.P0.X:F2},{l.P0.Y:F2}) 角度={a:F2}°", $"直线拟合 {pts.Count}点");
+                        Done($"过({l.P0.X:F2},{l.P0.Y:F2}) 角度={a:F2}°", $"用 {pts.Count} 个点算的直线");
 
                         GeoPut(step, new GeoResult { HasLine = true, Lx = l.P0.X, Ly = l.P0.Y, Ldx = l.Dir.X, Ldy = l.Dir.Y, HasPoint = true, Px = l.P0.X, Py = l.P0.Y, Value = a });
 
@@ -10287,7 +10305,7 @@ public class FlowViewModel : ViewModelBase
                 double axisDeg = Math.Atan2(hm[3], hm[0]) * 180 / Math.PI;
                 StageCalibration.SetXY(kx, ky, axisDeg);
                 Done($"X当量={kx:F5} 毫米/像素，Y当量={ky:F5}，轴夹角={axisDeg:F2}°",
-                    $"{xyMode} · 残差 {LsTransform.Shared.ReprojectRms():F3} 像素");
+                    $"{xyMode} · 误差 {LsTransform.Shared.ReprojectRms():F3} 像素");
                 GeoPut(step, new GeoResult { Value = kx, Text = step.ActualValue ?? "" });
                 break;
             }
@@ -10760,7 +10778,7 @@ public class FlowViewModel : ViewModelBase
                     {
                         text = hits.Count == 1 ? hits[0].Text : string.Join(" | ", hits.Select(h2 => h2.Text));
                         format = hits[0].Format;
-                        how = $"（整盘直读 {hits.Count} 条，{hits[0].Ms}毫秒）";
+                        how = $"（整张图直接读，共 {hits.Count} 条，{hits[0].Ms} 毫秒）";
                         foreach (var h2 in hits) allBoxes.Add((h2.Box.X, h2.Box.Y, h2.Box.Width, h2.Box.Height));
                     }
 
@@ -10786,7 +10804,7 @@ public class FlowViewModel : ViewModelBase
 
                         var (t2, f2) = DecodeCode(one, big);
 
-                        text = t2; format = f2; how = "（原图直读）";
+                        text = t2; format = f2; how = "（原图直接读）";
 
                     }
 
@@ -12149,7 +12167,7 @@ public class FlowViewModel : ViewModelBase
                 else
                 {
                     _sharedImage?.Dispose(); _sharedImage = aligned;
-                    Done($"已按 {matched} 对特征点配准", "配准完成");
+                    Done($"已按 {matched} 对特征点对齐过去了", "对齐好了");
                 }
                 break;
             }

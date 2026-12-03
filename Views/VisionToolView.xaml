@@ -19,10 +19,10 @@
 
         <!-- 左侧：工具与操作 -->
         <StackPanel Grid.Column="0" Margin="0,0,12,0">
-            <TextBlock Style="{StaticResource iOSTitle}" Text="视觉工具" Margin="2,0,0,10" />
+            <TextBlock Style="{StaticResource iOSTitle}" Text="视觉工具（单独试一个功能）" Margin="2,0,0,10" />
             <Border Style="{StaticResource AppleGroupCard}" Padding="14">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="工具" />
+                    <TextBlock Style="{StaticResource AppleSectionHeader}" Text="操作" />
                     <ListBox ItemsSource="{Binding ToolModes}" SelectedItem="{Binding SelectedTool}"
                              Style="{StaticResource ApplePillList}" Margin="0,4,0,10" />
 
@@ -86,7 +86,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="NCC 阈值" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="相似度门槛（NCC）" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="0.3" Maximum="1" Value="{Binding NccThreshold}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding NccThreshold, StringFormat={}{0:F2}}" Width="50" />
@@ -94,7 +94,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="金字塔层数" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="缩小几层去找（金字塔）" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="0" Maximum="5" Value="{Binding PyramidLevels}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding PyramidLevels, StringFormat={}{0:F0}}" Width="50" />
@@ -102,7 +102,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="多尺度范围" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="允许大小变化" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="0" Maximum="0.6" Value="{Binding ScaleRange}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding ScaleRange, StringFormat={}{0:F2}}" Width="50" />
@@ -110,7 +110,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="最大结果数" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="最多找几个" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="1" Maximum="200" Value="{Binding TopN}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding TopN, StringFormat={}{0:F0}}" Width="50" />
@@ -118,7 +118,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}" LastChildFill="True">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="密集模式" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="挨得近也全找（密集模式）" />
                             <CheckBox DockPanel.Dock="Right" Style="{StaticResource AppleToggle}" IsChecked="{Binding DenseMode}" />
                         </DockPanel>
                     </StackPanel>
@@ -139,7 +139,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource AppleSectionHeader}" Text="缺陷参数" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="差异阈值" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="差多少算不一样" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="1" Maximum="254" Value="{Binding DiffThreshold, UpdateSourceTrigger=PropertyChanged}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding DiffThreshold, StringFormat={}{0:F0}}" Width="50" />
@@ -155,7 +155,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="全局亮度阈值" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="整图亮度报警值" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="1" Maximum="254" Value="{Binding GlobalBrightnessThresh, UpdateSourceTrigger=PropertyChanged}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding GlobalBrightnessThresh, StringFormat={}{0:F0}}" Width="50" />
@@ -171,7 +171,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="边缘梯度" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="边缘明暗变化" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="1" Maximum="254" Value="{Binding EdgeGradThresh, UpdateSourceTrigger=PropertyChanged}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding EdgeGradThresh, StringFormat={}{0:F0}}" Width="50" />
@@ -179,7 +179,7 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="腐蚀核" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="收小（腐蚀）大小" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="0" Maximum="15" Value="{Binding ErodeSize, UpdateSourceTrigger=PropertyChanged}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding ErodeSize, StringFormat={}{0:F0}}" Width="50" />
@@ -187,13 +187,13 @@
                         </DockPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <DockPanel Style="{StaticResource AppleRow}">
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="膨胀核" />
+                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="放大（膨胀）大小" />
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Width="200">
                                 <Slider Minimum="0" Maximum="15" Value="{Binding DilateSize, UpdateSourceTrigger=PropertyChanged}" Width="130" VerticalAlignment="Center" />
                                 <TextBox Style="{StaticResource AppleTextFieldInline}" Text="{Binding DilateSize, StringFormat={}{0:F0}}" Width="50" />
                             </StackPanel>
                         </DockPanel>
-                        <Button Style="{StaticResource AppleBtnSecondary}" Content="重置参数"
+                        <Button Style="{StaticResource AppleBtnSecondary}" Content="恢复默认值"
                                 Command="{Binding ResetDefectCmd}" HorizontalAlignment="Left"
                                 Margin="0,10,0,0" Padding="16,6" />
                     </StackPanel>
@@ -202,7 +202,7 @@
                 <!-- 匹配结果 -->
                 <Border Style="{StaticResource AppleGroupCard}" Padding="14" Margin="0,0,0,12">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="匹配结果" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="找图案结果" />
                         <ListBox ItemsSource="{Binding MatchResults}" Style="{StaticResource AppleListBox}" MaxHeight="220" Margin="0,4,0,0">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
@@ -210,7 +210,7 @@
                                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource AppleLabel}" FontWeight="SemiBold"
                                                    Text="{Binding Index, StringFormat='#{0}'}" />
                                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource AppleSubLabel}" Foreground="{StaticResource SuccessBrush}"
-                                                   Text="{Binding Score, StringFormat='分 {0:F3}'}" />
+                                                   Text="{Binding Score, StringFormat='相似度 {0:F3}'}" />
                                         <TextBlock Style="{StaticResource AppleSubLabel}" Margin="10,0,0,0"
                                                    Text="{Binding CenterX, StringFormat='X\{0:F0\}'}" />
                                         <TextBlock Style="{StaticResource AppleSubLabel}" Margin="8,0,0,0"
@@ -237,7 +237,7 @@
                         </Style>
                     </Border.Style>
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="缺陷结果" />
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="瑕疵结果" />
                         <TextBlock Text="{Binding DefectSummaryText}" Margin="0,2,0,0" Foreground="#FF3B30" FontSize="12" />
                         <ListBox ItemsSource="{Binding DefectResults}" Style="{StaticResource AppleListBox}" MaxHeight="220" Margin="0,4,0,0">
                             <ListBox.ItemTemplate>
@@ -246,7 +246,7 @@
                                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource AppleLabel}" FontWeight="SemiBold"
                                                    Text="{Binding Type}" Foreground="{StaticResource WarningBrush}" />
                                         <TextBlock DockPanel.Dock="Right" Style="{StaticResource AppleSubLabel}" Foreground="{StaticResource WarningBrush}"
-                                                   Text="{Binding Score, StringFormat='严重度 {0:F1}'}" />
+                                                   Text="{Binding Score, StringFormat='严重程度 {0:F1}'}" />
                                         <TextBlock Style="{StaticResource AppleSubLabel}" Margin="10,0,0,0"
                                                    Text="{Binding ImgCx, StringFormat='X\{0:F0\}'}" />
                                         <TextBlock Style="{StaticResource AppleSubLabel}" Margin="8,0,0,0"

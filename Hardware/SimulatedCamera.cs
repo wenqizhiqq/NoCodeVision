@@ -82,7 +82,7 @@ public sealed class SimulatedCamera : ICamera
             }
             catch (Exception ex)
             {
-                Log?.Invoke($"[相机错误] {ex.Message}");
+                Log?.Invoke($"[相机出错] {ex.Message}");
             }
             Thread.Sleep(33); // ~30fps
         }

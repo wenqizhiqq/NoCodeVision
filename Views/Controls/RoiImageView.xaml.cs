@@ -417,7 +417,7 @@ namespace NoCodeVision.Views.Controls
                 RoiRect.StrokeDashArray = new DoubleCollection { 4, 3 };
                 Hrot.Visibility = Visibility.Collapsed;
                 HideHandles();
-                RoiTipText.Text = $"手绘 {poly.Count} 点  X:{RoiX:F0}  Y:{RoiY:F0}  W:{RoiW:F0}  H:{RoiH:F0}";
+                RoiTipText.Text = $"手画 {poly.Count} 个点  左:{RoiX:F0}  上:{RoiY:F0}  宽:{RoiW:F0}  高:{RoiH:F0}";
             }
             else
             {
@@ -718,7 +718,7 @@ namespace NoCodeVision.Views.Controls
                     Tool = "Circle",
                     X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y,
                     Value = r,
-                    Label = $"半径 {r:F1}px",
+                    Label = $"半径 {r:F1} 像素",
                     Color = "#FFD60A"
                 };
             }
@@ -728,7 +728,7 @@ namespace NoCodeVision.Views.Controls
                 Tool = "Line",
                 X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y,
                 Value = d,
-                Label = $"距离 {d:F1}px",
+                Label = $"距离 {d:F1} 像素",
                 Color = "#FFD60A"
             };
         }

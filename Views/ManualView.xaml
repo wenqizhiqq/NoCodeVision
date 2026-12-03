@@ -96,7 +96,7 @@
                             <TextBlock Style="{StaticResource ManualNumText}" Text="2" />
                         </Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource ManualStepTitle}" Text="每一步叫一个「算子」，就是「这一步要干的事」" />
+                            <TextBlock Style="{StaticResource ManualStepTitle}" Text="每一步叫一个「算子」，说白了就是「这一步要干的事」" />
                             <TextBlock Style="{StaticResource ManualBody}" Text="比如「拍张照片」是拿一张图，「图里找图案」是在图里找目标位置，「量尺寸」是量一个尺寸并判合格，「TCP 发送」是把结果发出去。算子不是代码，是现成的功能块，你把它们排好顺序就行。" />
                         </StackPanel>
                     </Grid>
@@ -146,7 +146,7 @@
                             <TextBlock Style="{StaticResource ManualNumText}" Text="2" />
                         </Border>
                         <StackPanel Grid.Column="1">
-                            <TextBlock Style="{StaticResource ManualStepTitle}" Text="点左边的「添加逻辑视觉」，选一个示例模板" />
+                            <TextBlock Style="{StaticResource ManualStepTitle}" Text="点左边的「加视觉流程」，挑一个示例" />
                             <TextBlock Style="{StaticResource ManualBody}" Text="弹窗里会让你选模板、填名字（名字已经帮你起好了，不改也行）。第一次用建议选「示例：一样本查瑕疵（要和标准图比）」——它只要一张没问题的标准图，就能找出划伤、脏污、缺料，不用训练模型。点「确定」。" />
                             <TextBlock Style="{StaticResource ManualSee}" Text="你会看到：左边多了一个流程，中间出现 4 个步骤——拍张照片 / 一样本查瑕疵 / 判个数对不对 / 显示结果。" />
                         </StackPanel>
@@ -162,7 +162,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="点第 1 步「拍张照片」，把图片文件夹选上" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="用模板的话，这里已经配好了：1 采集方式 是「打开文件夹」，3 图片文件夹 指向软件自带的一组瓶底图片。想换成自己的图，就点那个蓝色大按钮「选文件夹」重选一个；想一张一张手动挑图，把 1 采集方式 改成「打开文件」。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="用模板的话，这里已经配好了：1 拍照方式 是「打开文件夹」，3 图片文件夹 指向软件自带的一组瓶底图片。想换成自己的图，就点那个蓝色大按钮「选文件夹」重选一个；想一张一张手动挑图，把 1 拍照方式 改成「打开文件」。" />
                             <TextBlock Style="{StaticResource ManualSee}" Text="你会看到：2 图像源、3 图片文件夹 自动填好了，下面还有一行小字「共 N 张，这次用第 k 张：文件名」。" />
                             <TextBlock Style="{StaticResource ManualWarn}" Text="注意：图片建议放在软件目录 bin 下的 Projects 里（选文件夹时按提示放）。图被移走、改名、或者整个工程拷到别的电脑，会提示「文件夹不存在」，这时重新点「选文件夹」选一次就行。" />
                         </StackPanel>
@@ -178,7 +178,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="4~10 这几行先不用管" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="它们分别是曝光、增益、触发模式、像素格式、分辨率、图像格式、自动曝光 / 保存原图——只有接相机时才要动。用电脑里的图片，这几行保持默认就好。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="它们分别是曝光、增益、什么时候拍、像素格式、分辨率、图像格式、自动曝光 / 保存原图——只有接相机时才要动。用电脑里的图片，这几行保持默认就好。" />
                             <TextBlock Style="{StaticResource ManualSee}" Text="你会看到：标题「相机参数（只有选相机才用，用本地图片这几行不用动）」，就是提醒这件事。" />
                         </StackPanel>
                     </Grid>
@@ -208,7 +208,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="点第 2 步「一样本查瑕疵」，给它一张标准图" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="模板已经带了一张标准图，就是 2 标准图 那一行；想换成自己的，点「选标准图」挑一张同款产品、没有瑕疵的照片。3~6 是配准方式、灵敏度、最小缺陷面积、允许几个，第一次全部用默认值。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="模板已经带了一张标准图，就是 2 标准图 那一行；想换成自己的，点「选标准图」挑一张同款产品、没有瑕疵的照片。3~6 是先对齐再比（配准）、灵敏度、最小缺陷面积、允许几个，第一次全部用默认值。" />
                             <TextBlock Style="{StaticResource ManualWarn}" Text="注意：标准图和被测的件要在同一个工位、同样的灯光下拍，不然会误报。灵敏度越大越敏感，先默认，误报了再往下调。" />
                         </StackPanel>
                     </Grid>
@@ -238,7 +238,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="想一步一步看，就用「▶ 单步运行」" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="每点一次只走一步，方便看哪一步不对；「⏸ 暂停」停一下，「⏹ 停止」直接结束。想换一张图再跑：采集方式是「打开文件夹」的话，每跑一次会自动换下一张，不用重新选。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="每点一次只走一步，方便看哪一步不对；「⏸ 暂停」停一下，「⏹ 停止」直接结束。想换一张图再跑：拍照方式是「打开文件夹」的话，每跑一次会自动换下一张，不用重新选。" />
                             <TextBlock Style="{StaticResource ManualSee}" Text="做到这里，你已经完成了一次完整的检测。接下来只是把它接到真实的相机和 PLC 上。" />
                         </StackPanel>
                     </Grid>
@@ -256,7 +256,7 @@
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="相机" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="实时预览、曝光与增益、图像调整、触发与采集、分辨率与像素格式、ROI / 高级 / 保存。调相机拍得清不清楚，用这一页。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="实时画面、曝光与增益、图像调整、什么时候拍、画面大小与格式、只看哪块 / 高级 / 存图。调相机拍得清不清楚，用这一页。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
@@ -303,27 +303,27 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.1 四种流程，先挑一种" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="左边四个「添加…」按钮都会弹窗让你选模板、填名字：" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="左边四个「加…」按钮，点了都会让你挑模板、填名字：" />
                     </StackPanel>
                     <StackPanel Style="{StaticResource ManualItem}">
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 添加逻辑视觉：一行一步的步骤表，最常用，建议先用这个。" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 添加脚本流程：写 Lua 脚本，最灵活，但要会写代码；里面已经放了可照抄的示例。" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 添加运控：专门编轴、IO、气缸这类动作流程（也可以混在逻辑视觉流程里加）。" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 添加节点图：把算子当方块拖到画布上，用线连先后顺序，适合分支多、步骤多的情况。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 加视觉流程：一行一步的步骤表，最常用，建议先用这个。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 加脚本流程：自己写 Lua 小脚本，最灵活，但要会写代码；里面已经放了能照抄的示例。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 加机械动作流程：专门编排电机、开关量、气缸这类动作（也可以混在视觉流程里加）。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 加连线流程图（节点图）：把功能当方块拖到画布上，用线连出先后顺序，适合分支多、步骤多的情况。" />
                         <TextBlock Style="{StaticResource ManualSee}" Text="模板里带「示例：…」的都是已经配好的整套流程，可以先跑通再改成自己的。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
 
                     <StackPanel Style="{StaticResource ManualItem}">
-                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.2 加一步算子" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="点上方「➕ 添加」→ 左边选分类（视觉 / OpenCVVision / 运控 / 通讯 / 更多）→ 右边点算子。每个算子下面有一句说明，写着它是干什么的，看说明挑就行。" />
-                        <TextBlock Style="{StaticResource ManualWarn}" Text="菜单不会自己关：可以连着加好几个算子，点菜单外面才关。加完想删，就选中那一行按「🗑 删除」。" />
+                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.2 加一步功能" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="点上方「➕ 添加」→ 左边选分类（视觉 / 更多图像处理 / 机械 / 通讯 / 更多）→ 右边点功能。每个功能下面都有一句说明，写着它是干什么的，看说明挑就行。" />
+                        <TextBlock Style="{StaticResource ManualWarn}" Text="菜单不会自己关：可以连着加好几个功能，点菜单外面才关。加完想删，就选中那一行按「🗑 删除」。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.3 右边的参数，按小圆数字从上往下填" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 有些行只在特定选项下出现：采集方式选「打开文件夹」才有「图片文件夹」；选「迈德威视相机」才有「相机 / 线扫」。看不到不是坏了。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 有些行只在特定选项下出现：拍照方式选「打开文件夹」才有「图片文件夹」；选「迈德威视相机」才有「相机 / 线扫」。看不到不是坏了。" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 空着不填 = 用默认值，不确定就先空着。" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 路径那几行，点行尾那个小按钮（文件夹图标）选文件或文件夹，别手打路径。" />
                     </StackPanel>
@@ -337,7 +337,7 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.5 节点图流程怎么操作" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 从左边算子库把算子按住拖到右边画布，就是一个节点；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 从左边功能库把功能按住拖到右边画布，就是一个节点；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 节点是自上而下走的：从节点下方的圆点按住拖到下一个节点上方的圆点，连上线就是先后顺序；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 鼠标中键（或右键）按住拖动 = 平移画布，滚轮 = 缩放，左键在空白处拖动 = 框选多个节点；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 右下角小地图：点一下或按住拖蓝框，画布立刻跳到那块；" />
@@ -353,25 +353,25 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="4.1 只用电脑里的图片（离线调参）" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="第 1 步「拍张照片」：1 采集方式 选「打开文件夹」→ 点「选文件夹」。之后每点一次运行就自动换下一张，适合先把参数调好再上机台。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="第 1 步「拍张照片」：1 拍照方式 选「打开文件夹」→ 点「选文件夹」。之后每点一次运行就自动换下一张，适合先把参数调好再上机台。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
 
                     <StackPanel Style="{StaticResource ManualItem}">
-                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="4.2 接相机实时检测" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="1) 第 1 步「拍张照片」的 1 采集方式 选「迈德威视相机」；" />
+                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="4.2 接真相机实时检测" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="1) 第 1 步「拍张照片」的 1 拍照方式 选「迈德威视相机」；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="2) 11 相机：点「🔄 刷新」→ 下拉里选相机 → 点「📷 抓一张」确认能出图；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="3) 4 曝光 / 5 增益：数字越大越亮（曝光单位是微秒）。调到产品清楚、不反光、不过曝为止；" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="4) 线扫相机才勾「线扫」，再填行频和每帧行数；普通面阵相机不用管；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="4) 线扫相机才勾「线扫」，再填每秒拍几行和每张拼多少行；普通相机不用管；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="5) 回「流程」点「▶▶ 全部运行」；要连续跑就到「操作员」页按运行。" />
-                        <TextBlock Style="{StaticResource ManualSee}" Text="用的不是迈德威视相机：采集方式选「采集相机」，走系统相机 / 采集卡。" />
+                        <TextBlock Style="{StaticResource ManualSee}" Text="用的不是迈德威视相机：拍照方式选「采集相机」，走系统相机 / 采集卡。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="4.3 把结果发给 PLC 或 MES" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 发 PLC：加一步「Modbus 写」，填 PLC 地址 / 端口 / 单元号（留空就用「通讯」页已经连好的通道）、要写的地址和值；值可以选「某一步的结果」，比如把角度乘以 100 写成整数再发。" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 发 MES / 上位机：加一步「TCP 发送」，填 IP、端口、要发的内容（可以选某一步的结果，比如读到的二维码字符串）和行尾换行方式。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 发 PLC：加一步「Modbus 写」，填 PLC 的 IP / 端口 / 从站编号（留空就用「通讯」页已经连好的通道）、要写的地址和值；值可以选「某一步的结果」，比如把角度乘以 100 写成整数再发。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 发 MES / 上位机：加一步「TCP 发送」，填 IP、端口、要发的内容（可以选某一步的结果，比如读到的二维码字符串）和结尾要不要加换行。" />
                         <TextBlock Style="{StaticResource ManualWarn}" Text="凡是通讯类的步骤，参数页都有「🔌 测一下」：先在参数页点它、看到连接成功，再把这一步放进流程跑。否则一跑就卡在这里。" />
                     </StackPanel>
                 </StackPanel>
@@ -430,7 +430,7 @@
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="跑得慢" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="看每步右边的「耗时(ms)」，找出最慢的一步。模板匹配把「金字塔层数」调高、框小一点、最大匹配数调小会快很多；整图处理的算子改成只框目标区域。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="看每步右边的「耗时(ms)」，找出最慢的一步。找图案时把「缩小几层去找」调大、框小一点、最多找几个调小，会快很多；整图处理的功能改成只框目标区域。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
@@ -460,7 +460,7 @@
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
-                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="阈值 / 灵敏度" />
+                        <TextBlock Style="{StaticResource ManualItemTitle}" Text="门槛（阈值）/ 灵敏度" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="判合格不合格的那条线。相似度 0.85 表示「像到 85% 以上才算找到」；灵敏度越大越容易报缺陷，也越容易误报。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
@@ -471,7 +471,7 @@
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="Modbus / TCP" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="两种和外部设备说话的规矩。Modbus 一般用来读写 PLC 的寄存器 / 线圈；TCP 是直接把一段文字发给对方的软件（比如 MES）。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="两种和外部设备说话的规矩。Modbus 用来读写 PLC 里的寄存器和线圈（相当于 PLC 里的格子、开关）；TCP 就是直接把一段文字发给对方的软件（比如车间管理系统 MES）。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
                     <StackPanel Style="{StaticResource ManualItem}">
@@ -488,7 +488,7 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="8.1 软件是什么" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="NoCodeVision（无代码视觉）——面向工业自动化的视觉检测软件。不用写代码，把「拍照片、找图案、量尺寸、查瑕疵、读码、发数据」这些现成算子按顺序排好，就是一条检测流程；相机、运控、PLC、MES 都能接。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="NoCodeVision（无代码视觉）——面向工业自动化的视觉检测软件。不用写代码，把「拍照片、找图案、量尺寸、查瑕疵、读码、发数据」这些现成功能按顺序排好，就是一条检测流程；相机、运控、PLC、MES 都能接。" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 适用：3C 零件、五金冲压、瓶盖瓶底、注塑件、包装、连接器等的外观检测与定位引导、尺寸测量、读码追溯。" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 运行环境：Windows 10 / 11（64 位）工控机或办公电脑；图像来源支持本地文件 / 文件夹，以及迈德威视面阵、线扫工业相机（其他品牌可定制对接）。" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 版本号：打开「工程师 → 系统信息」可以看到当前版本，报问题时请一并截图。" />
@@ -589,7 +589,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="验收后进入服务期" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="付尾款，进入质保与服务期；后续加算子、改流程、对接新设备都可以继续找我。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="付尾款，进入质保与服务期；后续加功能、改流程、对接新设备都可以继续找我。" />
                         </StackPanel>
                     </Grid>
                     <Rectangle Style="{StaticResource AppleDivider}" />
@@ -597,8 +597,8 @@
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="8.5 购买后包含哪些服务" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 安装部署、相机与通讯调通、参数调到能稳定判定；" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 现场或远程培训：操作工学会「运行 / 暂停 / 停止 / 急停 / 复位」，工程人员学会改参数、加算子、加流程；" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 现有算子的参数调整不限次数（换产品、换规格自己改就行）；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 现场或远程培训：操作工学会「运行 / 暂停 / 停止 / 急停 / 复位」，工程人员学会改参数、加功能、加流程；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 现有功能的参数调整不限次数（换产品、换规格自己改就行）；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 服务期内免费提供功能更新与问题修复；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 远程支持：微信 / 电话随时联系，停产类问题优先处理；上门服务按合同约定。" />
                         <TextBlock Style="{StaticResource ManualWarn}" Text="具体的服务年限、响应时间、上门次数以合同或报价单为准。" />
@@ -607,10 +607,10 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="8.6 可以定制的范围" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 新算子：你们产品特有的缺陷类型、特殊打光、特殊测量方式；" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 设备对接：PLC（S7 / 三菱 MC / 欧姆龙 FINS / 基恩士）、机器人、上位机 MES、扫码枪、称重、激光位移；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 新功能：你们产品特有的缺陷类型、特殊打光、特殊测量方式；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 设备对接：PLC（S7 / 三菱 MC / 欧姆龙 FINS / 基恩士）、机器人、车间管理系统 MES、扫码枪、称重、激光位移；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 数据与报表：检测数据存 Excel / 数据库、图片存档、按工单统计良率；" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 界面定制：把界面和算子名字改成你们车间习惯的叫法，操作工更不容易点错；" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="• 界面定制：把界面和功能名字改成你们车间习惯的叫法，操作工更不容易点错；" />
                         <TextBlock Style="{StaticResource ManualItemBody}" Text="• 二次开发与源码授权：单独洽谈。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />

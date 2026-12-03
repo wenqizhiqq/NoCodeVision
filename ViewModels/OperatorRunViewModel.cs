@@ -138,17 +138,17 @@ public class OperatorRunViewModel : OperatorViewModel
     public static Func<System.Windows.Media.Imaging.BitmapSource?, CancellationToken, Task<(bool ok, string detail)>> InspectionHook
         = async (frame, ct) =>
         {
-            if (frame == null) return (false, "无图像");
+            if (frame == null) return (false, "没拿到图像");
 
             var tpl = _sharedTemplate;
             if (string.IsNullOrEmpty(tpl) || !File.Exists(tpl))
-                return (true, "未配置模板，放行");
+                return (true, "还没设置模板，先放过");
 
             try
             {
                 using var matcher = new RotatedTemplateMatcher();
                 using var src = BitmapSourceToMat(frame);
-                if (src.Empty()) return (false, "图像为空");
+                if (src.Empty()) return (false, "图像是空的");
                 matcher.SetSource(src);
                 using var tplMat = Cv2.ImRead(tpl, ImreadModes.Grayscale);
                 matcher.SetTemplate(tplMat);
@@ -158,11 +158,11 @@ public class OperatorRunViewModel : OperatorViewModel
                     nccThreshold: _sharedScore,
                     maxOverlap: 0.3, topN: 1);
                 bool ok = results.Count > 0 && results[0].Score >= _sharedScore;
-                return (ok, ok ? $"匹配合格 Score={results[0].Score:F3}" : "匹配失败");
+                return (ok, ok ? $"比对了，合格（相似度 {results[0].Score:F3}）" : "比对不上，不合格");
             }
             catch (Exception ex)
             {
-                return (true, "检测异常，放行：" + ex.Message);
+                return (true, "检测时出了问题，先放过：" + ex.Message);
             }
         };
 
@@ -581,7 +581,7 @@ public class OperatorRunViewModel : OperatorViewModel
         {
             HardwareManager.Instance.Motion.Connect();
         }
-        catch (Exception ex) { AppendLog("运控连接失败：" + ex.Message); }
+        catch (Exception ex) { AppendLog("运动控制连不上：" + ex.Message); }
 
         _ = EnsureCommAndSendAsync("MACHINE:RUN");
 
@@ -614,7 +614,7 @@ public class OperatorRunViewModel : OperatorViewModel
                 {
                     try { await FlowViewModel.Instance.RunAllFlowsLoopAsync(_flowCts.Token); }
                     catch (OperationCanceledException) { }
-                    catch (Exception ex) { AppendLog("流程运行异常：" + ex.Message); }
+                    catch (Exception ex) { AppendLog("流程运行出错：" + ex.Message); }
                 });
             }
         }
@@ -701,7 +701,7 @@ public class OperatorRunViewModel : OperatorViewModel
         // 急停：立即切断并锁存，任何状态都可触发
         State = MachineState.Faulted;
         _pauseGate.Set();
-        AlarmText = "急停已触发，必须复位后才能再次运行";
+        AlarmText = "急停被按下了，先点复位才能继续运行";
         _cts?.Cancel();
         if (_flowStartedByOp) { _flowCts?.Cancel(); _flowStartedByOp = false; }
         _runEnd = DateTime.Now;
@@ -732,11 +732,11 @@ public class OperatorRunViewModel : OperatorViewModel
         // 复位流程：只运行一次（主流程由「运行」循环驱动，与复位流程无关），后台线程执行避免卡顿
         if (FlowViewModel.Instance != null)
         {
-            AppendLog("执行复位流程（一次）…");
+            AppendLog("正在做复位流程（只做一次）…");
             _ = Task.Run(async () =>
             {
                 try { await FlowViewModel.Instance.RunResetFlowsOnceAsync(CancellationToken.None); }
-                catch (Exception ex) { AppendLog("复位流程异常：" + ex.Message); }
+                catch (Exception ex) { AppendLog("复位流程出错：" + ex.Message); }
             });
         }
         AppendLog("已复位");
@@ -756,7 +756,7 @@ public class OperatorRunViewModel : OperatorViewModel
 
                 System.Windows.Media.Imaging.BitmapSource? frame = null;
                 try { frame = HardwareManager.Instance.Camera.GrabOne(); }
-                catch (Exception ex) { AppendLog("取图失败：" + ex.Message); }
+                catch (Exception ex) { AppendLog("拍不到图：" + ex.Message); }
 
                 var (ok, detail) = await InspectionHook(frame, ct);
                 if (ct.IsCancellationRequested) break;
@@ -782,7 +782,7 @@ public class OperatorRunViewModel : OperatorViewModel
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            AppendLog("运行异常：" + ex.Message);
+            AppendLog("运行出错：" + ex.Message);
         }
         finally
         {
@@ -813,7 +813,7 @@ public class OperatorRunViewModel : OperatorViewModel
         }
         catch (Exception ex)
         {
-            AppendLog("通讯发送失败：" + cmd + " · " + ex.Message);
+            AppendLog("通讯发不出去：" + cmd + " · " + ex.Message);
         }
     }
 

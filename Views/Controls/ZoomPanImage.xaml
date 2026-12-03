@@ -19,7 +19,7 @@
                        RenderOptions.BitmapScalingMode="HighQuality" />
             </Canvas>
 
-            <TextBlock x:Name="Hint" Text="滚轮缩放 · 中键或右键拖动平移 · 双击复位"
+            <TextBlock x:Name="Hint" Text="滚轮缩放 · 按住中键或右键拖动画面 · 双击回到原始大小"
                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
                        FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" IsHitTestVisible="False" />
         </Grid>

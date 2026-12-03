@@ -90,7 +90,7 @@
                     <!-- 实时预览 -->
                     <Border Style="{StaticResource BlockCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="实时预览" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="实时画面" />
                             <Border Margin="14,4,14,8" Background="{StaticResource PreviewBgBrush}" CornerRadius="10"
                                     HorizontalAlignment="Stretch" Height="320">
                                 <Grid>
@@ -263,7 +263,7 @@
                     <!-- 触发与采集 -->
                     <Border Style="{StaticResource BlockCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="什么时候拍（触发与采集）" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="什么时候拍照（触发）" />
                             <Border Style="{StaticResource SubCard}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource AppleSubLabel}" Text="拍照时机" Margin="12,4,12,0" FontWeight="SemiBold" />
@@ -286,7 +286,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="信号怎么算" ToolTip="电信号跳变的那一刻拍照：上升沿=由低变高，下降沿=由高变低" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="怎么算按下快门" ToolTip="电信号跳变的那一刻拍照：上升沿=由低变高，下降沿=由高变低" />
                                         <ComboBox Grid.Column="1" Style="{StaticResource CompactCombo}" ItemsSource="{Binding TriggerEdges}" SelectedItem="{Binding TriggerEdge}" />
                                     </Grid>
                                     <Grid Style="{StaticResource CompactField}">
@@ -294,7 +294,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="采集模式" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="拍照方式" />
                                         <ComboBox Grid.Column="1" Style="{StaticResource CompactCombo}" ItemsSource="{Binding AcquisitionModes}" SelectedItem="{Binding AcquisitionMode}" />
                                     </Grid>
                                     <Grid Style="{StaticResource CompactField}">
@@ -312,7 +312,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="存几张" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="先缓存几张" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="缓存几张，比如 4" Text="{Binding BufferCount}" Width="64" />
                                             <TextBlock Style="{StaticResource AppleUnit}" Text="张" />
@@ -337,7 +337,7 @@
                     <!-- 分辨率与像素格式 -->
                     <Border Style="{StaticResource BlockCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="分辨率与像素格式" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="画面大小与像素格式" />
                             <Border Style="{StaticResource SubCard}">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource AppleSubLabel}" Text="分辨率" Margin="12,4,12,0" FontWeight="SemiBold" />
@@ -369,7 +369,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="像素合并" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="像素合并" ToolTip="把几个相邻的像素并成一个：画面更亮、噪点更少，但细节会变粗" />
                                         <ComboBox Grid.Column="1" Style="{StaticResource CompactCombo}" ItemsSource="{Binding Binnings}" SelectedItem="{Binding Binning}" />
                                     </Grid>
                                     <Grid Style="{StaticResource CompactField}">
@@ -392,10 +392,10 @@
                     <!-- ROI / 高级 / 保存 -->
                     <Border Style="{StaticResource BlockCard}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="检测范围 / 高级 / 保存" ToolTip="检测范围=只看这块区域；高级=相机细节参数；保存=把拍到的图存成文件" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="只看哪块 / 高级 / 存图" ToolTip="检测范围=只看这块区域；高级=相机细节参数；保存=把拍到的图存成文件" />
                             <Border Style="{StaticResource SubCard}">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource AppleSubLabel}" Text="检测范围" Margin="12,4,12,0" FontWeight="SemiBold" ToolTip="只让软件看这个方框里的内容，框外一律忽略" />
+                                    <TextBlock Style="{StaticResource AppleSubLabel}" Text="检测范围（只看框里）" Margin="12,4,12,0" FontWeight="SemiBold" ToolTip="只让软件看这个方框里的内容，框外一律忽略" />
                                     <Grid Style="{StaticResource CompactRow}">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -430,7 +430,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="包大小" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="每次传多少" ToolTip="网口一次传多少字节，一般不用改" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="字节，比如 1024" Text="{Binding PacketSize}" Width="64" />
                                             <TextBlock Style="{StaticResource AppleUnit}" Text="字节" />
@@ -441,7 +441,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="包间隔" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="两次间隔多久" ToolTip="两次传输之间等多少毫秒，网不稳时可以调大" />
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="毫秒，比如 10" Text="{Binding InterPacketDelay}" Width="64" />
                                             <TextBlock Style="{StaticResource AppleUnit}" Text="tick" />
@@ -452,7 +452,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="保存图像" />
+                                        <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="自动保存图片" />
                                         <CheckBox Grid.Column="1" Style="{StaticResource AppleToggle}"
                                                   IsChecked="{Binding SaveImage, Converter={StaticResource IntToBoolConverter}}" HorizontalAlignment="Left" />
                                     </Grid>
@@ -472,7 +472,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="保存路径" />
+                                    <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="存到哪个目录" />
                                     <TextBox Grid.Column="1" Style="{StaticResource CompactInput}" Text="{Binding SaveImagePath, UpdateSourceTrigger=PropertyChanged}" />
                                 </Grid>
                             </Border>
