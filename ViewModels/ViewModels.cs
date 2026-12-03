@@ -3938,8 +3938,12 @@ public class FlowViewModel : ViewModelBase
             var burrTpl = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\毛刺检测\模板图.jpg"));
             flow.Steps = new ObservableCollection<VisionFlowStep>
             {
-                MkStep(1, "拍张照片", "读毛刺样张", s => { s.CaptureMode = "打开文件夹"; s.FolderPath = burrDir; }),
-                MkStep(2, "图里找图案", "定位工件", s =>
+                MkStep(1, "拍张照片", "读样张图片", s =>
+                {
+                    s.CaptureMode = "打开文件夹"; s.FolderPath = burrDir;
+                    s.ParamSummary = "读「毛刺检测\\异常」里的样张（换自己的图就改文件夹）";
+                }),
+                MkStep(2, "图里找图案", "找工件位置和角度", s =>
                 {
                     s.TemplateFile = burrTpl;
                     s.MatchMode = "轮廓匹配";           // 实拍照片光照不均，轮廓匹配更稳
@@ -3947,6 +3951,7 @@ public class FlowViewModel : ViewModelBase
                     s.AngleStart = -30; s.AngleStop = 30; s.AngleStep = 1;
                     s.ScoreThreshold = 0.2; s.TopN = 1; s.ScaleRange = 0;
                     s.OutputVar = "partPos";
+                    s.ParamSummary = "轮廓匹配 / 转 ±30° 找 / 最低分 0.20（模板图=标准件上那块凸台）";
                 }),
                 MkStep(3, "画ROI(跟随定位)", "框出要查的凸台", s =>
                 {
@@ -3954,6 +3959,7 @@ public class FlowViewModel : ViewModelBase
                     // 模板图（180x180）里，凸台在 (22,25) 起、120x120 的区域
                     s.Number1 = 22; s.Number2 = 25; s.Number3 = 120; s.Number4 = 120;
                     s.OutputVar = "burrRoi";
+                    s.ParamSummary = "跟着第2步的位置/角度走，ROI=模板图上(22,25)起 120×120";
                 }),
                 MkStep(4, "找毛刺", "和标准小图比", s =>
                 {
@@ -3963,9 +3969,18 @@ public class FlowViewModel : ViewModelBase
                     s.Number2 = 1;      // 轮廓容差(px)
                     s.IndexProbe = 0;   // 零容忍
                     s.OutputVar = "burrCount";
+                    s.ParamSummary = "标准小图=好件同一块画面 / 最小高度 4px / 容差 1px（误报多就调大高度）";
                 }),
-                MkStep(5, "判个数对不对", "有毛刺就判NG", s => { s.CompareSource = "第4步"; s.AreaMin = 0; s.AreaMax = 0; }),
-                MkStep(6, "显示结果", "画到图上", s => { s.CompareSource = "第4步"; s.MeasureType = "框"; }),
+                MkStep(5, "判个数对不对", "有毛刺就判 NG", s =>
+                {
+                    s.CompareSource = "第4步"; s.AreaMin = 0; s.AreaMax = 0;
+                    s.ParamSummary = "毛刺数量 ≤ 0 才合格（零容忍）";
+                }),
+                MkStep(6, "显示结果", "画到图上", s =>
+                {
+                    s.CompareSource = "第4步"; s.MeasureType = "框";
+                    s.ParamSummary = "绿框=检测范围；红色不规则折线=毛刺；文字=高度；右上角=放大窗";
+                }),
             };
             return;
         }
