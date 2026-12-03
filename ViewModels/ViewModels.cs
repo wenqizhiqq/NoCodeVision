@@ -403,6 +403,33 @@ public class VisionFlowStep : ViewModelBase
 
     private string _labelName = "";
 
+    // ===== 判断条件跳：看什么 · 怎么比 · 和什么比 =====
+
+    /// <summary>看什么：总是跳 / 上一步结果 / 变量 / 轴位置 / IO输入 / 气缸 / 通讯 / 视觉结果。</summary>
+    public string JumpSource { get => _jumpSource; set => SetField(ref _jumpSource, value); }
+
+    private string _jumpSource = "上一步结果";
+
+    /// <summary>对象名字：变量名 / 轴名 / IO 名 / 气缸的感应 IO 名（上一步、通讯不用填）。</summary>
+    public string JumpName { get => _jumpName; set => SetField(ref _jumpName, value); }
+
+    private string _jumpName = "";
+
+    /// <summary>怎么比：等于 / 不等于 / 大于 / 小于 / 大于等于 / 小于等于 / 包含 / 不包含。</summary>
+    public string JumpOp { get => _jumpOp; set => SetField(ref _jumpOp, value); }
+
+    private string _jumpOp = "等于";
+
+    /// <summary>和什么比：数字或文字；填一个变量名就取那个变量的值。</summary>
+    public string JumpValue { get => _jumpValue; set => SetField(ref _jumpValue, value); }
+
+    private string _jumpValue = "不合格";
+
+    /// <summary>选了「视觉结果」时取第几步的读数；0 表示上一步。</summary>
+    public double JumpStep { get => _jumpStep; set => SetField(ref _jumpStep, value); }
+
+    private double _jumpStep;
+
     /// <summary>零样本查瑕疵：要不要把差异铺成热力图（关掉就只在缺陷处画红框）。</summary>
     public bool HeatMapOn { get => _heatMapOn; set => SetField(ref _heatMapOn, value); }
 
@@ -4459,9 +4486,9 @@ public class FlowViewModel : ViewModelBase
         {
             var st = _selectedStep;
             if (st == null || st.StepType != "Jump") return "";
-            if (string.IsNullOrWhiteSpace(st.JumpTargetName)) return "还没填名字：填「跳转到」那一步起的名字";
+            if (string.IsNullOrWhiteSpace(st.JumpTargetName)) return "还没填名字：填「跳到这里」那一步起的名字";
             int at = LabelIndex(_selectedFlow, st.JumpTargetName);
-            if (at < 0) return $"没找到叫「{st.JumpTargetName.Trim()}」的「跳转到」，现在不会跳";
+            if (at < 0) return $"没找到叫「{st.JumpTargetName.Trim()}」的「跳到这里」，现在不会跳";
             var t = _selectedFlow!.Steps[at];
             return $"会跳到 第{t.Index}步「{(string.IsNullOrWhiteSpace(t.LabelName) ? t.Name : t.LabelName)}」";
         }
@@ -5484,7 +5511,7 @@ public class FlowViewModel : ViewModelBase
     ["标量换算"] = "单位换算", ["标定检查"] = "检查校准误差",
     ["九点平移标定"] = "九点校准（算像素和毫米）", ["五点旋转标定"] = "五点校准（找旋转中心）",
     ["对位换算(XYR)"] = "算对位偏移（XYR）",
-    ["如果就跳"] = "如果…就跳到", ["跳转"] = "条件跳转", ["跳转到"] = "落点标记", ["多选一分流"] = "按值分几路",
+    ["如果就跳"] = "如果…就跳到", ["跳转"] = "判断条件跳", ["条件跳转"] = "判断条件跳", ["跳转到"] = "跳到这里", ["落点标记"] = "跳到这里", ["多选一分流"] = "按值分几路",
     ["计时看超时"] = "看有没有超时", ["点集"] = "收集一群点", ["公式计算"] = "算式计算", ["工具组"] = "打包成一组",
     ["直线走两点"] = "两轴走直线", ["圆弧走一圈"] = "两轴走圆弧",
     ["写开关量"] = "输出一个开关", ["读开关量"] = "读一个输入", ["高速比较触发"] = "到位置自动拍照",
@@ -12309,10 +12336,13 @@ public class FlowViewModel : ViewModelBase
                 string where = at >= 0
                     ? $"第{flow!.Steps[at].Index}步「{flow.Steps[at].LabelName}」"
                     : $"没找到名字「{(step.JumpTargetName ?? "").Trim()}」";
+                string rule = string.IsNullOrWhiteSpace(step.JumpSource)
+                    ? (step.JumpCondition ?? "")
+                    : $"{step.JumpSource} {step.JumpOp} {step.JumpValue}";
                 Done(hold
                         ? (at >= 0 ? $"{why} → 跳到{where}" : $"{why}，但{where}，只能顺序往下")
                         : $"{why}，顺序往下",
-                    string.IsNullOrWhiteSpace(step.JumpTargetName) ? "还没填跳转名字" : $"{step.JumpCondition} → {step.JumpTargetName.Trim()}");
+                    string.IsNullOrWhiteSpace(step.JumpTargetName) ? "还没填跳转名字" : $"{rule} → {step.JumpTargetName.Trim()}");
                 step.StatusText = hold && at >= 0 ? "已跳转" : "不跳";
                 break;
             }
@@ -13261,17 +13291,39 @@ public class FlowViewModel : ViewModelBase
     /// <summary>跳转的条件到底成不成立；why 是给表里看的一句人话。</summary>
     bool JumpHolds(VisionFlow? flow, VisionFlowStep step, out string why)
     {
-        var cond = string.IsNullOrWhiteSpace(step.JumpCondition) ? "总是跳" : step.JumpCondition.Trim();
+        var src = (step.JumpSource ?? "").Trim();
         var prev = flow?.Steps.FirstOrDefault(s => s.Index == step.Index - 1);
+
+        // 老工程里没存「看什么」，或者只调过老版条件（总是跳 / 当前值比较 / 上一步合格），按老规则走
+        bool untouched = (step.JumpValue ?? "").Trim() == "不合格" && (step.JumpOp ?? "").Trim() == "等于";
+        bool legacyCond = !string.IsNullOrWhiteSpace(step.JumpCondition)
+                          && step.JumpCondition.Trim() != "上一步不合格";
+        if (src.Length == 0 || (src == "上一步结果" && untouched && legacyCond))
+            return JumpHoldsLegacy(step, prev, out why);
+
+        if (src == "总是跳") { why = "总是跳（无条件）"; return true; }
+
+        string left = JumpLeft(flow, step, src, prev, out string label);
+        string right = JumpRight(step.JumpValue);
+        string op = string.IsNullOrWhiteSpace(step.JumpOp) ? "等于" : step.JumpOp.Trim();
+        bool hold = CompareJump(left, right, op, out bool isNum, out double a, out double b);
+
+        why = isNum
+            ? $"{label} {a:0.###}，要{op} {b:0.###} → {(hold ? "跳" : "不跳")}"
+            : $"{label}「{left}」，要{op}「{right}」→ {(hold ? "跳" : "不跳")}";
+        return hold;
+    }
+
+    /// <summary>老版本的跳转条件（还没「看什么」这一项时用）。</summary>
+    bool JumpHoldsLegacy(VisionFlowStep step, VisionFlowStep? prev, out string why)
+    {
+        var cond = string.IsNullOrWhiteSpace(step.JumpCondition) ? "总是跳" : step.JumpCondition.Trim();
         why = cond;
         switch (cond)
         {
-            case "总是跳":
-                return true;
-            case "上一步合格":
-                return prev != null && IsOkStatus(prev.StatusText);
-            case "上一步不合格":
-                return prev != null && IsFailStatus(prev.StatusText);
+            case "总是跳": return true;
+            case "上一步合格": return prev != null && IsOkStatus(prev.StatusText);
+            case "上一步不合格": return prev != null && IsFailStatus(prev.StatusText);
             case "当前值大于等于":
             case "当前值小于等于":
             {
@@ -13280,9 +13332,103 @@ public class FlowViewModel : ViewModelBase
                 why = $"上一步读数 {v:0.###} {cond.Replace("当前值", "")} {step.JumpWhen:0.###}";
                 return hold;
             }
-            default:
-                return false;
+            default: return false;
         }
+    }
+
+    /// <summary>按「看什么」把左边的值取出来；label 是给用户看的说明。</summary>
+    string JumpLeft(VisionFlow? flow, VisionFlowStep step, string src, VisionFlowStep? prev, out string label)
+    {
+        string name = (step.JumpName ?? "").Trim();
+        switch (src)
+        {
+            case "上一步结果":
+                label = "上一步";
+                if (prev == null) return "";
+                if (IsFailStatus(prev.StatusText)) return "不合格";
+                if (IsOkStatus(prev.StatusText)) return "合格";
+                return (prev.StatusText ?? "").Trim();
+
+            case "变量":
+                label = $"变量「{name}」";
+                var v = VariablesViewModel.Instance?.Variables.FirstOrDefault(x => x.Name == name);
+                return v?.Value ?? "";
+
+            case "轴位置":
+                label = $"轴「{name}」位置";
+                try { return HardwareManager.Instance.Motion.GetEncoder(name).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture); }
+                catch { return ""; }
+
+            case "IO输入":
+            case "气缸":
+                label = (src == "气缸" ? "气缸" : "IO") + $"「{name}」";
+                try { return HardwareManager.Instance.Motion.ReadIo(name) ? "1" : "0"; }
+                catch { return ""; }
+
+            case "通讯":
+                label = "通讯最后收到";
+                try { return HardwareManager.Instance.Comm.LastReceived ?? ""; }
+                catch { return ""; }
+
+            case "视觉结果":
+            {
+                int idx = step.JumpStep > 0 ? (int)Math.Round(step.JumpStep) : (prev?.Index ?? 0);
+                var s = flow?.Steps.FirstOrDefault(x => x.Index == idx);
+                label = $"第{idx}步读数";
+                return NumOf(s?.ActualValue).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            default:
+                label = src;
+                return "";
+        }
+    }
+
+    /// <summary>比较值：填的是变量名就取变量值，否则原样用。</summary>
+    static string JumpRight(string? raw)
+    {
+        var t = (raw ?? "").Trim();
+        if (t.Length == 0) return "";
+        var v = VariablesViewModel.Instance?.Variables.FirstOrDefault(x => x.Name == t);
+        return v?.Value ?? t;
+    }
+
+    /// <summary>比一下：两边都是数字就按数字比，否则按文字比。</summary>
+    static bool CompareJump(string left, string right, string op, out bool numeric, out double a, out double b)
+    {
+        bool okA = double.TryParse((left ?? "").Trim(), System.Globalization.NumberStyles.Any,
+                       System.Globalization.CultureInfo.InvariantCulture, out a);
+        bool okB = double.TryParse((right ?? "").Trim(), System.Globalization.NumberStyles.Any,
+                       System.Globalization.CultureInfo.InvariantCulture, out b);
+        numeric = okA && okB;
+
+        if (numeric)
+        {
+            return op switch
+            {
+                "等于" => Math.Abs(a - b) < 1e-9,
+                "不等于" => Math.Abs(a - b) >= 1e-9,
+                "大于" => a > b,
+                "小于" => a < b,
+                "大于等于" => a >= b,
+                "小于等于" => a <= b,
+                "包含" => a.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            .Contains(b.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                "不包含" => !a.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                            .Contains(b.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                _ => false,
+            };
+        }
+
+        string s1 = (left ?? "").Trim(), s2 = (right ?? "").Trim();
+        return op switch
+        {
+            "等于" => string.Equals(s1, s2, StringComparison.OrdinalIgnoreCase),
+            "不等于" => !string.Equals(s1, s2, StringComparison.OrdinalIgnoreCase),
+            "包含" => s1.Contains(s2, StringComparison.OrdinalIgnoreCase),
+            "不包含" => !s1.Contains(s2, StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
     }
 
 

@@ -13,12 +13,19 @@ public sealed class CommService : IDisposable
 
     public bool IsOpen => _channel?.IsOpen ?? false;
 
+    /// <summary>最后一条收到的内容：给「判断条件跳」看通讯结果用，不阻塞等待。</summary>
+    public string LastReceived { get; private set; } = "";
+
     public event Action<string>? DataReceived;
     public event Action<string>? Log;
 
     private void Hook(ICommChannel ch)
     {
-        ch.DataReceived += s => DataReceived?.Invoke(s);
+        ch.DataReceived += s =>
+        {
+            LastReceived = s;
+            DataReceived?.Invoke(s);
+        };
         ch.Log += s => Log?.Invoke(s);
     }
 

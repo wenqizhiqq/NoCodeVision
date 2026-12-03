@@ -16,6 +16,7 @@ using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Highlighting.Xshd;
 using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.Search;
+using NoCodeVision.Editing;
 using NoCodeVision.ViewModels;
 
 namespace NoCodeVision.Views;
@@ -39,6 +40,10 @@ public partial class ScriptFlowView : UserControl
         Editor.TextArea.TextView.BackgroundRenderers.Add(new CurrentLineBackgroundRenderer(this));
         Editor.TextArea.TextView.BackgroundRenderers.Add(new LineCostBackgroundRenderer(this));
         Editor.SyntaxHighlighting = LoadLuaHighlighting();
+
+        // 从 NoCodeMotion 移植过来的编辑器能力：语义着色 + 自动缩进
+        Editor.TextArea.TextView.LineTransformers.Add(new LuaSemanticColorizer());
+        Editor.TextArea.IndentationStrategy = new LuaIndentationStrategy();
 
         Editor.TextChanged += (_, _) =>
         {
@@ -99,19 +104,82 @@ public partial class ScriptFlowView : UserControl
     // ---------- 智能提示 ----------
     private void OnTextEntered(object? sender, TextCompositionEventArgs e)
     {
-        if (e.Text.Length == 1 && char.IsLetter(e.Text[0]))
-            ShowCompletion();
+        if (e.Text == ".")
+        {
+            ShowMemberCompletion();
+            return;
+        }
+        if (e.Text.Length == 1 && (char.IsLetter(e.Text[0]) || e.Text[0] == '_'))
+            ShowWordCompletion();
     }
 
+    /// <summary>取光标前的单词，顺便看前面是不是「模块.」。</summary>
+    private (string word, int start, string module) CurrentWord()
+    {
+        var doc = Editor.Document;
+        int off = Editor.TextArea.Caret.Offset;
+        int start = off;
+        while (start > 0 && IsIdent(doc.GetCharAt(start - 1))) start--;
+        string word = doc.GetText(start, off - start);
+        string module = "";
+        if (start > 1 && doc.GetCharAt(start - 1) == '.')
+        {
+            int s2 = start - 1;
+            while (s2 > 0 && IsIdent(doc.GetCharAt(s2 - 1))) s2--;
+            module = doc.GetText(s2, start - 1 - s2);
+        }
+        return (word, start, module);
+    }
+
+    /// <summary>边打字边提示：本文件定义的变量/函数 + 脚本能用的函数 + 关键字。</summary>
+    private void ShowWordCompletion()
+    {
+        if (Editor?.Document == null) return;
+        var (word, start, _) = CurrentWord();
+        if (word.Length == 0) return;
+
+        var items = new List<LuaCompletionData>();
+        foreach (var s in LuaDocumentAnalyzer.Analyze(Editor.Text))
+            if (StartsWith(s.Name, word)) items.Add(new LuaCompletionData(s, 2));
+        foreach (var s in LuaApi.Globals)
+            if (StartsWith(s.Name, word)) items.Add(new LuaCompletionData(s, 1));
+        foreach (var k in LuaApi.Keywords)
+            if (StartsWith(k, word)) items.Add(new LuaCompletionData(new LuaSymbol(k, SymbolKind.Keyword, k, "Lua 关键字（语法用的词）"), 0));
+
+        OpenCompletion(items, start);
+    }
+
+    /// <summary>输入「vision.」之后，提示这个模块里有什么。</summary>
+    private void ShowMemberCompletion()
+    {
+        if (Editor?.Document == null) return;
+        var (_, start, module) = CurrentWord();
+        if (string.IsNullOrEmpty(module) || !LuaApi.TryGetMembers(module, out var members)) return;
+        OpenCompletion(members.Select(m => new LuaCompletionData(m, 1)).ToList(), start);
+    }
+
+    /// <summary>工具栏「智能提示」按钮 / Ctrl+Space：光标后面是空的时候就列全部。</summary>
     private void ShowCompletion()
     {
-        if (_vm == null) return;
-        _completionWindow = new CompletionWindow(Editor.TextArea);
-        _completionWindow.Closed += (_, _) => _completionWindow = null;
-        foreach (var c in CompletionItems)
-            _completionWindow.CompletionList.CompletionData.Add(c);
-        _completionWindow.Show();
+        if (Editor?.Document == null) return;
+        var (word, start, _) = CurrentWord();
+        if (word.Length > 0) { ShowWordCompletion(); return; }
+        OpenCompletion(LuaApi.Globals.Select(s => new LuaCompletionData(s, 1)).ToList(), start);
     }
+
+    private void OpenCompletion(List<LuaCompletionData> items, int start)
+    {
+        if (items.Count == 0) return;
+        _completionWindow?.Close();
+        var w = new CompletionWindow(Editor.TextArea) { StartOffset = start };
+        w.Closed += (_, _) => _completionWindow = null;
+        foreach (var c in items) w.CompletionList.CompletionData.Add(c);
+        _completionWindow = w;
+        w.Show();
+    }
+
+    private static bool StartsWith(string name, string prefix)
+        => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
     // ---------- 键盘快捷键 ----------
     private void OnPreviewKeyDown(object? sender, KeyEventArgs e)
@@ -319,45 +387,6 @@ public partial class ScriptFlowView : UserControl
                 drawingContext.DrawText(ft, new Point(x, y + (lineH - ft.Height) / 2));
             }
         }
-    }
-
-    // ---------- 智能提示数据 ----------
-    private static readonly List<LuaCompletion> CompletionItems = new()
-    {
-        new("local", "定义一个只在本段能用的变量"),
-        new("function", "定义一个功能（可以反复用）"),
-        new("if", "如果……就……"), new("elseif"), new("else"), new("then"), new("end"),
-        new("for", "重复做（循环）"), new("while", "重复做（循环）"), new("repeat"), new("until"),
-        new("do"), new("in"), new("break"), new("return"),
-        new("and"), new("or"), new("not"), new("nil"), new("true"), new("false"),
-        new("print", "在日志里打一句话"), new("log", "记一条日志"), new("sleep", "等一会儿（毫秒）"),
-        new("vision", "视觉功能（拍照、找图、量尺寸）"), new("vision.match", "拿模板去图里找，给出相似分数"),
-        new("vision.find", "在图里找目标"), new("vision.grab", "拍一张图"),
-        new("plc", "PLC 读写"), new("plc.write", "写寄存器（地址，数值）"),
-        new("plc.read", "读寄存器（地址）"),
-        new("pairs"), new("ipairs"), new("tonumber"), new("tostring"), new("type"),
-        new("assert"), new("error"), new("pcall"), new("xpcall"), new("require"),
-        new("select"), new("next"), new("unpack"), new("rawget"), new("rawset"),
-        new("setmetatable"), new("getmetatable"), new("string"), new("table"), new("math"),
-        new("string.format"), new("string.sub"), new("string.find"), new("string.len"),
-        new("table.insert"), new("table.remove"), new("table.concat"), new("table.sort"),
-        new("math.floor"), new("math.ceil"), new("math.abs"), new("math.max"), new("math.min"), new("math.pi")
-    };
-
-    private sealed class LuaCompletion : ICompletionData
-    {
-        public LuaCompletion(string text, string desc = "")
-        {
-            Text = text;
-            Description = desc;
-        }
-        public ImageSource? Image => null;
-        public string Text { get; }
-        public object Content => Text;
-        public object Description { get; }
-        public double Priority => 0;
-        public void Complete(TextArea textArea, ISegment completionSegment, EventArgs e)
-            => textArea.Document.Replace(completionSegment, Text);
     }
 }
 // 温启志：18719361399  混淆: 温t启y志c：q1i8i7f1a9g3m6n1t3f9s9
