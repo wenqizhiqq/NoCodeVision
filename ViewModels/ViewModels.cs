@@ -9103,12 +9103,22 @@ public class FlowViewModel : ViewModelBase
 
                 var tmPath = Helpers.AppPaths.ResolvePath(step.TemplateFile);
 
-                if (string.IsNullOrWhiteSpace(tmPath) || !File.Exists(tmPath))
-                    return Fail("没选模板图：点属性页里的「📂 选模板图」");
+                // 两种给模板的方式：① 在图上框一块（新手最直观，框选就是模板）② 选一张裁好的模板图
+                bool tmHasRoi = step.RoiW >= 4 && step.RoiH >= 4
+                    && step.RoiX >= 0 && step.RoiY >= 0
+                    && step.RoiX + step.RoiW <= tmImg.Width && step.RoiY + step.RoiH <= tmImg.Height;
 
-                using var tmTpl = Cv2.ImRead(tmPath, ImreadModes.Grayscale);
+                Mat? tmTpl = null;
 
-                if (tmTpl.Empty()) return Fail("模板图读不出来：" + tmPath);
+                if (!tmHasRoi)
+                {
+                    if (string.IsNullOrWhiteSpace(tmPath) || !File.Exists(tmPath))
+                        return Fail("没选模板图：点「📂 选模板图」，或直接在上面的图上拖一个框（框住要记的图案）");
+
+                    tmTpl = Cv2.ImRead(tmPath, ImreadModes.Grayscale);
+
+                    if (tmTpl.Empty()) return Fail("模板图读不出来：" + tmPath);
+                }
 
                 using var tmMatcher = new RotatedTemplateMatcher();
 
@@ -9122,7 +9132,11 @@ public class FlowViewModel : ViewModelBase
                     tmMatcher.ContourBlur = step.ContourBlur;
                 }
 
-                tmMatcher.SetTemplate(tmTpl);
+                if (tmHasRoi)
+                    tmMatcher.SetTemplateFromRoi(new Rect((int)Math.Round(step.RoiX), (int)Math.Round(step.RoiY),
+                        (int)Math.Round(step.RoiW), (int)Math.Round(step.RoiH)));
+                else
+                    tmMatcher.SetTemplate(tmTpl!);
 
                 tmMatcher.ScaleRange = step.ScaleRange;
 
@@ -9161,6 +9175,40 @@ public class FlowViewModel : ViewModelBase
                 step.StatusText = tm0.Score >= step.ScoreThreshold ? "匹配成功" : "分数偏低";
 
                 if (tm0.Score < step.ScoreThreshold) _curProductOk = false;
+
+                // 把找到的框（含旋转）画到图上：一眼看出框住了哪块，不再只有一行坐标
+                {
+                    var tmDraw = tmImg.Channels() == 3 ? tmImg.Clone() : null;
+                    if (tmDraw == null)
+                    {
+                        tmDraw = new Mat();
+                        Cv2.CvtColor(tmImg, tmDraw, ColorConversionCodes.GRAY2BGR);
+                    }
+
+                    double tmHw = tm0.TemplateWidth / 2.0, tmHh = tm0.TemplateHeight / 2.0;
+                    double tmAng = tm0.Angle * Math.PI / 180.0;
+                    double tmCos = Math.Cos(tmAng), tmSin = Math.Sin(tmAng);
+                    double tmSc = tm0.Scale <= 0 ? 1 : tm0.Scale;
+
+                    Point TmPt(double x, double y)
+                    {
+                        double dx = x * tmSc, dy = y * tmSc;
+                        return new Point(
+                            Math.Clamp((int)Math.Round(tm0.CenterX + dx * tmCos - dy * tmSin), 0, tmDraw.Width - 1),
+                            Math.Clamp((int)Math.Round(tm0.CenterY + dx * tmSin + dy * tmCos), 0, tmDraw.Height - 1));
+                    }
+
+                    var tmQuad = new[] { TmPt(-tmHw, -tmHh), TmPt(tmHw, -tmHh), TmPt(tmHw, tmHh), TmPt(-tmHw, tmHh) };
+                    var tmColor = new Scalar(60, 180, 60);
+                    Cv2.Polylines(tmDraw, new[] { tmQuad }, true, tmColor, 2, LineTypes.AntiAlias);
+                    Cv2.PutText(tmDraw, $"score {tm0.Score:F2}  θ{tm0.Angle:F1}",
+                        new Point(tmQuad[0].X, Math.Max(14, tmQuad[0].Y - 8)),
+                        HersheyFonts.HersheyPlain, 0.8, tmColor, 1, LineTypes.AntiAlias);
+
+                    using (tmDraw) ResultImage = MatToBitmapSource(tmDraw);
+                }
+
+                tmTpl?.Dispose();
 
                 break;
 
@@ -9242,6 +9290,28 @@ public class FlowViewModel : ViewModelBase
                 });
 
                 SetVar(step.OutputVar, $"{rix},{riy},{riw},{rih}");
+
+                // 把跟随定位的框画到图上：转着走也能看出框有没有跟住
+                {
+                    var rbDraw = rbImg.Channels() == 3 ? rbImg.Clone() : null;
+                    if (rbDraw == null)
+                    {
+                        rbDraw = new Mat();
+                        Cv2.CvtColor(rbImg, rbDraw, ColorConversionCodes.GRAY2BGR);
+                    }
+
+                    var rbQuad = new[] { rc0, rc1, rc2, rc3 }
+                        .Select(p => new Point(
+                            Math.Clamp((int)Math.Round(p.X), 0, rbDraw.Width - 1),
+                            Math.Clamp((int)Math.Round(p.Y), 0, rbDraw.Height - 1))).ToArray();
+                    var rbColor = new Scalar(0, 140, 255);
+                    Cv2.Polylines(rbDraw, new[] { rbQuad }, true, rbColor, 2, LineTypes.AntiAlias);
+                    Cv2.PutText(rbDraw, $"ROI {riw}x{rih}",
+                        new Point(rbQuad[0].X, Math.Max(14, rbQuad[0].Y - 8)),
+                        HersheyFonts.HersheyPlain, 0.8, rbColor, 1, LineTypes.AntiAlias);
+
+                    using (rbDraw) ResultImage = MatToBitmapSource(rbDraw);
+                }
 
                 Done($"{rix},{riy},{riw},{rih}", $"跟随定位 ROI：{riw}×{rih}");
 
