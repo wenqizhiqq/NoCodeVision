@@ -4122,8 +4122,8 @@ public class FlowViewModel : ViewModelBase
                 }),
                 MkStep(4, "显示结果", "画到图上", s =>
                 {
-                    s.CompareSource = "第2步"; s.MeasureType = "框";
-                    s.ParamSummary = "红色轮廓=缺陷，MISS=缺料、EXTRA=凸出，数字为面积(px²)";
+                    s.CompareSource = "第2步"; s.MeasureType = "只要文字"; s.NotifyMessage = "CONTOUR";
+                    s.ParamSummary = "底图用第2步描好的红轮廓；不画矩形，只写 OK/NG";
                 }),
             };
             return;
@@ -5579,6 +5579,16 @@ public class FlowViewModel : ViewModelBase
     internal static void NormalizeStepNames(IEnumerable<VisionFlow> flows)
     {
         foreach (var f in flows)
+        {
+            // 老的外轮廓例子里「显示结果」会再画一层矩形框，覆盖掉算子描的红轮廓；加载时直接纠正。
+            if (f.Steps.Any(s => s.StepType == "ContourDefect"))
+                foreach (var s in f.Steps)
+                    if (s.StepType == "ShowResult" && s.MeasureType == "框")
+                    {
+                        s.MeasureType = "只要文字";
+                        if (string.IsNullOrWhiteSpace(s.NotifyMessage)) s.NotifyMessage = "CONTOUR";
+                    }
+
             foreach (var s in f.Steps)
             {
                 if (LegacyToolNames.TryGetValue(s.Function ?? "", out var plain)) s.Function = plain;
@@ -5591,6 +5601,7 @@ public class FlowViewModel : ViewModelBase
                     if (healed != null) { s.StepType = type; s.Icon = icon; s.Function = healed.Name; }
                 }
             }
+        }
     }
 
     /// <summary>测一下 PLC 连不连得上、地址读不读得到（不用跑整条流程）。</summary>
@@ -9931,6 +9942,8 @@ public class FlowViewModel : ViewModelBase
 
                     {
 
+                        Heat = cdDraw.Clone(),   // 让「显示结果」拿描好红轮廓的图当底图，而不是回退到原图
+
                         Value = cdSpots.Count, HasPoint = true,
 
                         Px = d0.X + d0.W / 2.0, Py = d0.Y + d0.H / 2.0,
@@ -9949,7 +9962,7 @@ public class FlowViewModel : ViewModelBase
 
                     Done("外轮廓正常", cdNote);
 
-                    GeoPut(step, new GeoResult { Value = 0 });
+                    GeoPut(step, new GeoResult { Heat = cdDraw.Clone(), Value = 0 });
 
                 }
 
