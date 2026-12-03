@@ -137,6 +137,17 @@ public static class BurrFinder
         using var extra = new Mat();
         Cv2.BitwiseAnd(rotMask, notGold, extra);
 
+        // 先框定检测范围：只在零件「外轮廓」附近找。
+        // 零件内部的槽/缺口离外轮廓远，里面的轮廓差异不算毛刺（否则会识别到零件外面去）。
+        using var dtInside = new Mat();
+        Cv2.DistanceTransform(rotMask, dtInside, DistanceTypes.L2, DistanceTransformMasks.Mask3);
+        using var dt8 = new Mat();
+        dtInside.ConvertTo(dt8, MatType.CV_8UC1);
+        int band = (int)Math.Max(12, tol * 4);
+        using var inBand = new Mat();
+        Cv2.Threshold(dt8, inBand, band, 255, ThresholdTypes.BinaryInv);
+        Cv2.BitwiseAnd(extra, inBand, extra);
+
         if (Cv2.CountNonZero(extra) == 0)
         {
             using var empty = ToBgr(current);
@@ -151,6 +162,9 @@ public static class BurrFinder
         Cv2.InvertAffineTransform(refineM, invRefine);
         double minAreaCanon = Math.Max(1.0, p.MinArea) * totalScale * totalScale;
 
+        // 毛刺的红色轮廓（已映射回原图坐标）
+        var outlines = new List<Point[]>();
+
         using var labels = new Mat();
         using var stats = new Mat();
         using var centroids = new Mat();
@@ -163,6 +177,9 @@ public static class BurrFinder
             int h = stats.At<int>(i, 3);
             int area = stats.At<int>(i, 4);
             if (w < 2 || h < 2 || area < minAreaCanon) continue;
+
+            // 太长的条带、太大的块，多半是两张图整体没对齐导致的边缘错位，不是毛刺
+            if (Math.Max(w, h) > 70 || Math.Min(w, h) > 40) continue;
 
             using var comp = new Mat(extra, new Rect(x, y, w, h));
 
@@ -186,21 +203,76 @@ public static class BurrFinder
                 bx0 = Math.Min(bx0, c.X); by0 = Math.Min(by0, c.Y);
                 bx1 = Math.Max(bx1, c.X); by1 = Math.Max(by1, c.Y);
             }
+
+            // 选了 ROI 就只认 ROI 里的毛刺
+            if (p.Roi is Rect roi && !roi.Contains(new Point((int)Math.Round((bx0 + bx1) / 2), (int)Math.Round((by0 + by1) / 2))))
+                continue;
+
             spots.Add(new BurrSpot(bx0, by0, Math.Max(1, bx1 - bx0), Math.Max(1, by1 - by0),
                 Math.Round(height, 2), Math.Round(area / (totalScale * totalScale), 1)));
+
+            // 这一块的轮廓点整条映射回原图，最后画红色轮廓
+            using var compClone = comp.Clone();
+            Cv2.FindContours(compClone, out var ccs, out _, RetrievalModes.External, ContourApproximationModes.ApproxSimple);
+            foreach (var cc in ccs)
+            {
+                if (cc.Length < 3) continue;
+                var mapped = new Point[cc.Length];
+                for (int j = 0; j < cc.Length; j++)
+                {
+                    var pb = MapBack(invM, invRefine, x + cc[j].X, y + cc[j].Y, bestK, bestMirror);
+                    mapped[j] = new Point(
+                        Math.Clamp((int)Math.Round(pb.X), 0, current.Width - 1),
+                        Math.Clamp((int)Math.Round(pb.Y), 0, current.Height - 1));
+                }
+                outlines.Add(mapped);
+            }
         }
 
         spots.Sort((a, b) => b.Height.CompareTo(a.Height));
 
         using (var draw = ToBgr(current))
         {
-            DrawSpots(draw, spots);
+            var red = new Scalar(48, 59, 255);
+            var green = new Scalar(60, 180, 60);
+            int th = Math.Max(2, (int)Math.Round(Math.Min(draw.Width, draw.Height) / 500.0));
+
+            // 先把「检测范围」画出来：对正后的零件外轮廓（毛刺只在它附近找）
+            using (var rmClone = rotMask.Clone())
+            {
+                Cv2.FindContours(rmClone, out var mc, out _, RetrievalModes.External, ContourApproximationModes.ApproxSimple);
+                if (mc.Length > 0)
+                {
+                    var big = mc.OrderByDescending(c => c.Length).First();
+                    var gp = new Point[big.Length];
+                    for (int j = 0; j < big.Length; j++)
+                    {
+                        var pb = MapBack(invM, invRefine, big[j].X, big[j].Y, bestK, bestMirror);
+                        gp[j] = new Point(
+                            Math.Clamp((int)Math.Round(pb.X), 0, current.Width - 1),
+                            Math.Clamp((int)Math.Round(pb.Y), 0, current.Height - 1));
+                    }
+                    Cv2.Polylines(draw, new[] { gp }, true, green, Math.Max(1, th - 1), LineTypes.AntiAlias);
+                }
+            }
+
+            // 再画毛刺：红色轮廓
+            foreach (var o in outlines)
+                Cv2.Polylines(draw, new[] { o }, true, red, th, LineTypes.AntiAlias);
+
+            if (spots.Count > 0)
+            {
+                var s0 = spots[0];
+                Cv2.PutText(draw, "H" + s0.Height.ToString("F1"),
+                    new Point(Math.Max(0, (int)Math.Round(s0.X)), Math.Max(16, (int)Math.Round(s0.Y) - 6)),
+                    HersheyFonts.HersheyPlain, 1.0, red, Math.Max(1, th - 1), LineTypes.AntiAlias);
+            }
             draw.CopyTo(outMat);
         }
 
         string note = spots.Count > 0
-            ? $"容差 {p.Tolerance:F0}px，找到 {spots.Count} 处，最高 {spots[0].Height:F1}px"
-            : "没找到超过阈值的毛刺";
+            ? $"检测范围=零件外轮廓附近；找到 {spots.Count} 处，最高 {spots[0].Height:F1}px"
+            : "零件外轮廓附近没找到超过阈值的毛刺";
         return (spots, outMat, note);
     }
 
@@ -303,24 +375,6 @@ public static class BurrFinder
         double ox = invM.At<double>(0, 0) * x + invM.At<double>(0, 1) * y + invM.At<double>(0, 2);
         double oy = invM.At<double>(1, 0) * x + invM.At<double>(1, 1) * y + invM.At<double>(1, 2);
         return new Point2f((float)ox, (float)oy);
-    }
-
-    private static void DrawSpots(Mat bgr, List<BurrSpot> spots)
-    {
-        var red = new Scalar(48, 59, 255);
-        int thickness = Math.Max(2, (int)Math.Round(Math.Min(bgr.Width, bgr.Height) / 500.0));
-        for (int i = 0; i < spots.Count; i++)
-        {
-            var s = spots[i];
-            var r = new Rect(
-                (int)Math.Round(s.X) - 3, (int)Math.Round(s.Y) - 3,
-                Math.Max(6, (int)Math.Round(s.W) + 6), Math.Max(6, (int)Math.Round(s.H) + 6));
-            Cv2.Rectangle(bgr, r, red, thickness);
-            if (i < 10)
-                Cv2.PutText(bgr, "H" + s.Height.ToString("F0"),
-                    new Point(Math.Max(0, r.X), Math.Max(14, r.Y - 5)),
-                    HersheyFonts.HersheyPlain, 1.0, red, Math.Max(1, thickness - 1), LineTypes.AntiAlias);
-        }
     }
 
     private static void WriteLabel(Mat bgr, int count, double height)
