@@ -379,6 +379,7 @@ public class OperatorRunViewModel : OperatorViewModel
         {
             foreach (var f in fvm.Flows)
             {
+                if (f.FlowRole == "Disabled") continue;   // 禁用的流程不占操作员页的画面格子
                 f.PropertyChanged += OnFlowRenamed;
                 _watchedFlows.Add(f);
                 Channels.Add(new VisionChannel(f.Name, FlowKindText(f)));

@@ -70,10 +70,12 @@
             <DockPanel LastChildFill="True" Margin="0,2,0,2">
                 <ctrl:AppleIconTile Glyph="{Binding Icon}" TileSize="28" Margin="0,0,10,0" VerticalAlignment="Center" />
                 <ComboBox DockPanel.Dock="Right" Style="{StaticResource AppleComboBoxInline}" Width="74" FontSize="10"
-                          VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="主流程循环运行；复位流程在点「复位」时只运行一次"
+                          VerticalAlignment="Center" Margin="0,0,2,0" ToolTip="主流程 / 循环流程：点「运行」后一起循环跑；复位流程：点「复位」时只跑一次；禁用流程：运行和复位都不跑"
                           SelectedValue="{Binding FlowRole}" SelectedValuePath="Tag">
                     <ComboBoxItem Content="主流程" Tag="Main" />
+                    <ComboBoxItem Content="循环流程" Tag="Loop" />
                     <ComboBoxItem Content="复位流程" Tag="Reset" />
+                    <ComboBoxItem Content="禁用流程" Tag="Disabled" />
                 </ComboBox>
                 <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Right"
                            Text="{Binding Steps.Count, StringFormat='{}{0} 步'}" Foreground="{StaticResource TextSecondaryBrush}"

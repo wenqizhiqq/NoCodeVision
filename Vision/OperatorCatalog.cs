@@ -475,7 +475,7 @@ public static class OperatorCatalog
         O("PointSet", "收集一群点", "🎇", "Logic", "把若干个点收集起来，给后面贴合形状、算偏移用。",
             T("点集名", "LoopVar", ""),
             C("收集哪一步的点", "CompareSource", ByStep(""), SRC)),
-        O("JudgeValue", "判个数对不对", "⚖", "Logic", "拿一个数值和上下限比，判合格不合格。",
+        O("JudgeValue", "判数值", "⚖", "Logic", "拿一个数（半径、距离、角度、个数都行）和上下限比，判合格不合格。",
             C("判哪一步结果", "CompareSource", ByStep(""), SRC),
             N("下限", "AreaMin", ""),
             N("上限", "AreaMax", "填 0 表示和下限相同：0~0 就是必须一个都没有")),

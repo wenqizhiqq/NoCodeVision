@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 using System.Collections.Generic;
 
@@ -1283,7 +1283,13 @@ public class VisionFlow : ViewModelBase
     }
 
     /// <summary>流程角色显示文本。</summary>
-    public string RoleText => FlowRole == "Reset" ? "复位流程" : "主流程";
+    public string RoleText => FlowRole switch
+    {
+        "Reset" => "复位流程",
+        "Loop" => "循环流程",
+        "Disabled" => "禁用流程",
+        _ => "主流程",
+    };
 
     /// <summary>列表里双击名字就地改名的编辑态（同一时刻只让一个流程在改）。</summary>
     public bool IsEditing { get => _isEditing; set => SetField(ref _isEditing, value); }
@@ -3747,7 +3753,7 @@ public class FlowViewModel : ViewModelBase
                 s.NodeX = 300; s.NodeY = 300; s.ExpectRadius = 0; s.CaliperLength = 60; s.SamplingStep = 6;
                 s.EdgePolarity = "从亮到暗"; s.FitMethod = "正交距离(更准)"; s.OutputVar = "dRadius";
             });
-            var nJudge = MkStep(3, "判个数对不对", "判定", s =>
+            var nJudge = MkStep(3, "判数值", "判定", s =>
             {
                 s.NodeX = 300; s.NodeY = 540; s.CompareSource = "第2步"; s.AreaMin = 100; s.AreaMax = 400;
             });
@@ -3774,7 +3780,7 @@ public class FlowViewModel : ViewModelBase
                     s.Number1 = 55; s.AreaMin = 25; s.IndexProbe = 0;
                     s.RoiX = 0; s.RoiY = 0; s.RoiW = 0; s.RoiH = 0;
                 }),
-                MkStep(3, "判个数对不对", "漏件/多件判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(3, "判数值", "漏件/多件判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
                 MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "圆和点"; }),
             };
             return;
@@ -3884,6 +3890,81 @@ public class FlowViewModel : ViewModelBase
             return;
         }
 
+        if (key == "board")
+        {
+            // 标定板：先量出「一格占多少像素」，再用格子实际毫米数一除，就是毫米/像素
+            // 样张是棋盘格标定板（558×703），一格约 21 像素；换成自己拍的板子，记得改第 2 步的框和第 3 步的比例
+            var bdDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\标定板"));
+            var bdImg = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\标定板\标定板.png"));
+            flow.Steps = new ObservableCollection<VisionFlowStep>
+            {
+                MkStep(1, "拍张照片", "读标定板图", s =>
+                {
+                    s.CaptureMode = "打开文件夹";
+                    s.FolderPath = bdDir;
+                    s.ImageSource = bdImg;
+                }),
+                MkStep(2, "量间距", "量一格多少像素", s =>
+                {
+                    // 从框的左上角往下扫 210 像素（约 10 格），量相邻边的间距，看「当前值」里的读数
+                    s.RoiX = 260; s.RoiY = 60; s.RoiW = 60; s.RoiH = 300;
+                    s.CaliperLength = 210;   // 扫多长：约 10 格，太短会只剩一两条边
+                    s.MinDistance = 12;      // 小于这个距离的当同一条边，避免重复计数
+                    s.EdgePolarity = "两种都要";
+                }),
+                MkStep(3, "手动校准（直接填比例）", "填毫米/像素", s =>
+                {
+                    // 示例板一格 10 毫米、一格 21 像素 → 10 ÷ 21 ≈ 0.476
+                    // 换成自己的板：格子毫米数 ÷ 第 2 步量到的像素，填到 X、Y 两个框里
+                    s.TargetX = 0.476; s.TargetY = 0.476; s.RoiAngle = 0;
+                }),
+                MkStep(4, "说句话", "提示怎么算", s =>
+                {
+                    s.NotifyMessage = "一格的实际毫米数 ÷ 第2步读数 = 毫米每像素，填到第3步";
+                    s.NotifyLevel = "普通";
+                }),
+            };
+            return;
+        }
+
+        if (key == "measure")
+        {
+            // 量尺寸：拍零件图 → 精确找圆量孔径 → 判数值比上下限 → 画到图上
+            // 样张是生成的零件图（1024×700），中间圆孔半径 90.07 像素；「不良」子目录那张是 96.09 像素，会判不合格
+            var mdDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\量尺寸"));
+            var mdImg = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\量尺寸\零件.png"));
+            flow.Steps = new ObservableCollection<VisionFlowStep>
+            {
+                MkStep(1, "拍张照片", "读零件图", s =>
+                {
+                    s.CaptureMode = "打开文件夹";
+                    s.FolderPath = mdDir;
+                    s.ImageSource = mdImg;
+                }),
+                MkStep(2, "精确找圆", "量中间圆孔", s =>
+                {
+                    // 框要套住孔：框中心就是圆心 (420,350)，半径填 90（填 0 就按框的一半自动估）
+                    s.RoiX = 270; s.RoiY = 200; s.RoiW = 300; s.RoiH = 300;
+                    s.ExpectRadius = 90;
+                    s.SamplingStep = 72;      // 圆周上摆 72 个测点
+                    s.CaliperLength = 40;     // 每个点沿半径前后各扫 20 像素
+                    s.EdgePolarity = "两种都要";
+                    s.EdgeConfidence = 30;
+                }),
+                MkStep(3, "判数值", "半径 88~92 算合格", s =>
+                {
+                    s.CompareSource = "第2步";
+                    s.AreaMin = 88; s.AreaMax = 92;   // 换成你实际图纸的公差
+                }),
+                MkStep(4, "显示结果", "把圆画到图上", s =>
+                {
+                    s.CompareSource = "第2步";
+                    s.MeasureType = "圆和点";
+                }),
+            };
+            return;
+        }
+
         if (key == "zs")
         {
             // 零样本：不需要标准图，只拿这一张图，自动挑出和周围不一样的地方
@@ -3919,7 +4000,7 @@ public class FlowViewModel : ViewModelBase
                     s.IndexProbe = 0;    // 零容忍
                     s.OutputVar = "defectCount";
                 }),
-                MkStep(3, "判个数对不对", "有没有缺陷", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(3, "判数值", "有没有缺陷", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
                 MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "圆和点"; }),
             };
             return;
@@ -3933,7 +4014,7 @@ public class FlowViewModel : ViewModelBase
             {
                 MkStep(1, "拍张照片", "读上相机图", s => { s.CaptureMode = "打开文件夹"; s.FolderPath = sdir; }),
                 MkStep(2, "找划痕", "找划痕", s => { s.MatchMode = "一般"; s.Number1 = 80; s.Number2 = 300; s.AreaMax = 44; s.BendMin = 0.05; s.IndexProbe = 0; s.RoiX = 1900; s.RoiY = 500; s.RoiW = 1500; s.RoiH = 2100; }),
-                MkStep(3, "判个数对不对", "划痕判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(3, "判数值", "划痕判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
                 MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "框"; }),
             };
             return;
@@ -3981,7 +4062,7 @@ public class FlowViewModel : ViewModelBase
                     s.OutputVar = "burrCount";
                     s.ParamSummary = "标准小图=好件同一块画面 / 最小高度 4px / 容差 1px（误报多就调大高度）";
                 }),
-                MkStep(5, "判个数对不对", "有毛刺就判 NG", s =>
+                MkStep(5, "判数值", "有毛刺就判 NG", s =>
                 {
                     s.CompareSource = "第4步"; s.AreaMin = 0; s.AreaMax = 0;
                     s.ParamSummary = "毛刺数量 ≤ 0 才合格（零容忍）";
@@ -4010,7 +4091,7 @@ public class FlowViewModel : ViewModelBase
                 MkStep(4, "数块数", "找黑线圈", s => { s.RoiX = 0; s.RoiY = 0; s.RoiW = 0; s.RoiH = 0; s.BlobPolarity = "暗区域"; s.ThreshMode = "固定值"; s.ThreshLo = 130; s.AreaMin = 300; s.AreaMax = 20000; s.SortBy = "面积从大到小"; }),
                 MkStep(5, "求角度", "线圈角度", s => { s.CompareSource = "第2步"; s.CompareVar = "第4步"; s.AngleZero = "向上(12点)"; s.InvertImage = true; s.OutputVar = "coilAngle"; }),
                 MkStep(6, "Modbus 写", "角度写PLC", s => { s.ModbusIp = "192.168.1.60"; s.ModbusPort = 502; s.ModbusUnit = 1; s.RoiX = 100; s.Number1 = 100; s.IoType = "保持寄存器"; s.CompareSource = "第5步"; }),
-                MkStep(7, "判个数对不对", "角度判定", s => { s.CompareSource = "第5步"; s.AreaMin = -20; s.AreaMax = 20; }),
+                MkStep(7, "判数值", "角度判定", s => { s.CompareSource = "第5步"; s.AreaMin = -20; s.AreaMax = 20; }),
                 MkStep(8, "显示结果", "画到图上", s => { s.CompareSource = "第5步"; s.CompareVar = "第2步"; s.MeasureType = "圆和点"; s.NotifyMessage = "OK0"; }),
             };
         }
@@ -4027,7 +4108,7 @@ public class FlowViewModel : ViewModelBase
                     s.AreaMin = 30;
                     s.IndexProbe = 0;
                 }),
-                MkStep(3, "判个数对不对", "缺陷判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(3, "判数值", "缺陷判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
                 MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "圆和点"; }),
             };
         }
@@ -5390,6 +5471,7 @@ public class FlowViewModel : ViewModelBase
         ["IO控制"] = "开关电", ["气缸动作"] = "伸缩气缸", ["结果输出"] = "报结果", ["数据保存"] = "存文件",
         ["消息提示"] = "弹提示", ["通讯指令"] = "发数据",
     ["零样本查瑕疵"] = "一样本查瑕疵",
+    ["判个数对不对"] = "判数值",
 
     // 算子名统一改成大白话之后，老工程 / 示例流程里存的旧名按这张表找回新名
     ["卡尺测量"] = "卡尺量边", ["位置补正"] = "位置跟着走（补正）", ["画ROI(跟随定位)"] = "画检查区域（跟着工件走）",
@@ -6059,6 +6141,8 @@ public class FlowViewModel : ViewModelBase
                 ("edge", "示例：真图找边（难例）", "拍张照片 → 精找直线（暗场里一条很淡的亮带，满屏灰尘）→ 显示结果（3 步，图在「真图找边」工程里）"),
                 ("align", "示例：对位（9张照片标定 + 5张照片转中心 + XYR 发 Modbus）", "读标准件 → 九点平移标定（给 9 张走位照片 + 模板图，自动算出 X/Y 像素当量）→ 五点旋转标定（给 5 张转角照片，自动算出旋转中心）→ 找标准 mark → 读当前件 → 找当前 mark → 对位换算（ΔX、ΔY 毫米 + ΔR 度）→ Modbus 写 ×3 → 显示结果（11 步，照片在「对位标定」工程里；PLC 地址记得改成自己的。相机有畸变的话，先用「镜头标定」拍棋盘格，再在拍照后面加一步「去畸变」）"),
                 ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）"),
+                ("board", "示例：标定板怎么用（量格子算毫米）", "拍张照片（读标定板图）→ 量间距（顺着格子往下数边，看一格是多少像素）→ 手动校准（格子实际毫米数 ÷ 像素间距，填进 X/Y 比例）→ 说句话（再提示一遍算法）（4 步，样张在 SampleImages\\标定板 里，一格约 21 像素、按 10mm 算；换成自己拍的板子，改第 2 步的框、第 3 步的比例）"),
+                ("measure", "示例：量孔径判合格", "拍张照片（读零件图）→ 精确找圆（量中间圆孔，给出圆心和半径）→ 判数值（半径在 88~92 之间算合格，按你的图纸公差改）→ 显示结果（4 步，样张在 SampleImages\\量尺寸 里，孔半径 90.07 像素；想看不合格的样子，把第 1 步的图换成「不良\\零件_孔大.png」）"),
                 ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）")), out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "🔀" };
             ApplyFlowTemplate(flow, key);
@@ -7384,7 +7468,7 @@ public class FlowViewModel : ViewModelBase
 
 
 
-    /// <summary>循环运行全部主流程：不停跑完所有主流程（复位流程不参与循环），直到取消（停止按钮）才跳出循环。</summary>
+    /// <summary>循环运行：不停跑完所有「主流程」和「循环流程」（复位流程、禁用流程不参与），直到取消（停止按钮）才跳出循环。</summary>
 
     public async Task RunAllFlowsLoopAsync(CancellationToken ct)
 
@@ -7392,9 +7476,9 @@ public class FlowViewModel : ViewModelBase
 
         if (Flows == null || Flows.Count == 0) { Status = "无可用流程"; return; }
 
-        var mainFlows = Flows.Where(f => f.FlowRole != "Reset").ToList();
+        var mainFlows = Flows.Where(f => f.FlowRole != "Reset" && f.FlowRole != "Disabled").ToList();
 
-        if (mainFlows.Count == 0) { Status = "无可用主流程"; return; }
+        if (mainFlows.Count == 0) { Status = "没有能跑的流程（主流程 / 循环流程）"; return; }
 
         IsRunning = true;
 

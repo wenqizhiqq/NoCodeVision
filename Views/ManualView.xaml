@@ -87,7 +87,7 @@
                         </Border>
                         <StackPanel Grid.Column="1">
                             <TextBlock Style="{StaticResource ManualStepTitle}" Text="「流程」就是一张步骤清单，从上往下执行" />
-                            <TextBlock Style="{StaticResource ManualBody}" Text="软件干活不看别的，只看流程里的步骤：第一步拍图、第二步找图案、第三步量尺寸……一路跑到底。一个工程里可以有很多个流程，比如「主流程」「复位流程」「另一个产品的流程」。" />
+                            <TextBlock Style="{StaticResource ManualBody}" Text="软件干活不看别的，只看流程里的步骤：第一步拍图、第二步找图案、第三步量尺寸……一路跑到底。一个工程里可以有很多个流程，每条流程左边可以选角色：「主流程」和「循环流程」点「运行」后一直循环跑；「复位流程」点「复位」时只跑一次；「禁用流程」先放着不跑（调试时想临时关掉某条流程，就选它，不用删）。" />
                         </StackPanel>
                     </Grid>
                     <Grid Margin="16,2,16,12">
