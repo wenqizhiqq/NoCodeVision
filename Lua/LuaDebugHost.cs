@@ -42,7 +42,10 @@ public sealed class LuaDebugHost : IDisposable
 
     private readonly ManualResetEvent _gate = new(true);
     private volatile bool _abort;
-    private volatile bool _singleStep;
+    // 单步方式：0=不单步 1=进入 2=跳过 3=跳出
+    private volatile int _stepMode;
+    private volatile int _curDepth;    // 当前调用深度
+    private volatile int _stepDepth;   // 按下单步那一刻的深度
     private volatile bool _pauseRequested;
     private volatile HashSet<int> _breakpoints = new();
     private volatile bool _running;
@@ -76,7 +79,7 @@ public sealed class LuaDebugHost : IDisposable
     public void Run(string script, bool stepMode)
     {
         _abort = false;
-        _singleStep = stepMode;
+        _stepMode = stepMode ? 1 : 0;
         _pauseRequested = false;
         _gate.Set();
         _running = true;
@@ -85,15 +88,29 @@ public sealed class LuaDebugHost : IDisposable
         ThreadPool.QueueUserWorkItem(_ => Execute(script));
     }
 
-    /// <summary>单步：若未运行则从头以单步模式启动；若已暂停则执行下一行。</summary>
-    public void Step(string script)
+    /// <summary>单步跳过：不进入函数，直接跑到同一层的下一行。</summary>
+    public void Step(string script) => StepOver(script);
+
+    /// <summary>单步跳过（F10）。</summary>
+    public void StepOver(string script) => BeginStep(2, script);
+
+    /// <summary>单步进入（F11）：下一行就停，函数里也进去。</summary>
+    public void StepInto(string script) => BeginStep(1, script);
+
+    /// <summary>单步跳出（Shift+F11）：一直跑到调用它的那一层再停。</summary>
+    public void StepOut(string script) => BeginStep(3, script);
+
+    private void BeginStep(int mode, string script)
     {
+        _stepDepth = _curDepth;
+        _stepMode = mode;
         if (!_running)
         {
             Run(script, true);
+            _stepMode = mode;
             return;
         }
-        _singleStep = true;
+        _pauseRequested = false;
         _gate.Set();
     }
 
@@ -101,7 +118,7 @@ public sealed class LuaDebugHost : IDisposable
 
     public void Resume()
     {
-        _singleStep = false;
+        _stepMode = 0;
         _pauseRequested = false;
         _gate.Set();
     }
@@ -120,9 +137,11 @@ public sealed class LuaDebugHost : IDisposable
             SetupGlobals(_lua);
 
             string hookHead = "debug.sethook(function(event, line)\n"
-                            + "  __on_line(line)\n"
+                            + "  if event == \"call\" then __depth = __depth + 1 end\n"
+                            + "  __on_line(event, line or 0, __depth)\n"
+                            + "  if event == \"return\" then __depth = __depth - 1 end\n"
                             + "  if __ABORT then error(\"已停止\") end\n"
-                            + "end, \"l\")\n";
+                            + "end, \"lcr\")\n";
             // 把 Preamble + hook 头拼成前缀，统计其换行数即为用户脚本起始偏移。
             // debug.sethook 报告的是组合 chunk 的绝对行号，减去该偏移即得到编辑器中的用户行号，
             // 这样断点 / 单步 / 高亮才能与用户在 TextEditor 里看到的行对齐。
@@ -168,6 +187,8 @@ public sealed class LuaDebugHost : IDisposable
 
     // 供脚本使用的桩：print / log / sleep / vision / plc
     private const string Preamble = @"
+__depth = 0
+
 function print(...)
   local t = {}
   for i, v in ipairs({...}) do t[i] = tostring(v) end
@@ -191,7 +212,8 @@ plc = {
 ";
 
     // ---- C# 桩实现（被 Lua 通过 debug 调用）----
-    public void OnLine(object line) => OnLineCore(Convert.ToInt32(line));
+    public void OnLine(object evt, object line, object depth)
+        => OnLineCore(evt?.ToString() ?? "line", Convert.ToInt32(line), Convert.ToInt32(depth));
     public void OnPrint(object s) => SafePost(() => _onOutput(s == null ? "" : s.ToString()));
     public void OnLog(object s) => SafePost(() => _onOutput("[日志] " + (s == null ? "" : s.ToString())));
     public double OnVisionMatch(object tpl)
@@ -221,8 +243,11 @@ plc = {
         catch { return null; }
     }
 
-    private void OnLineCore(int absLine)
+    private void OnLineCore(string evt, int absLine, int depth)
     {
+        _curDepth = depth;
+        if (evt != "line") return;   // call / return 只用来更新深度
+
         int line = absLine - _lineOffset;
         // Preamble / hook 安装行不是用户代码：跳过暂停与高亮，避免断点/单步误命中前导代码
         if (line < 1) return;
@@ -239,10 +264,18 @@ plc = {
             return;
         }
 
-        bool pause = _breakpoints.Contains(line) || _singleStep || _pauseRequested;
+        bool byStep = false;
+        switch (_stepMode)
+        {
+            case 1: byStep = true; break;                      // 进入：下一行就停
+            case 2: byStep = depth <= _stepDepth; break;       // 跳过：回到同一层再停
+            case 3: byStep = depth < _stepDepth; break;        // 跳出：回到更外层再停
+        }
+
+        bool pause = _breakpoints.Contains(line) || byStep || _pauseRequested;
             if (pause)
             {
-                _singleStep = false;
+                _stepMode = 0;
                 _pauseRequested = false;
                 var vars = CaptureVariables();
                 var stack = CaptureCallStack(line);

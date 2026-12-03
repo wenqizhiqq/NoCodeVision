@@ -22,30 +22,65 @@ namespace NoCodeVision.Views
             public List<ApiItem> Items { get; set; } = new();
         }
 
-        // 智能插入目录：对齐 NoCodeVision 实际 Lua API（vision / plc / 流程 / math / print）
+        // 智能插入目录：按 NoCodeVision 实际能调的东西分类，条目尽量全（点一下插到光标处）
         private readonly List<ApiCat> _apiCatalog = new()
         {
-            new ApiCat { Name = "视觉（vision）", Items = new() {
-                new ApiItem { Name = "采集图像 grab()", Snippet = "vision.grab()" },
-                new ApiItem { Name = "模板匹配 match()", Snippet = "vision.match(\"tpl_A.png\")" },
-                new ApiItem { Name = "查找 find()", Snippet = "vision.find(\"tpl_A.png\")" },
+            new ApiCat { Name = "视觉 vision", Items = new() {
+                new ApiItem { Name = "grab() 拍一张图", Snippet = "vision.grab()" },
+                new ApiItem { Name = "match(模板) 找模板", Snippet = "vision.match(\"tpl_A.png\")" },
+                new ApiItem { Name = "find(模板) 找目标", Snippet = "vision.find(\"tpl_A.png\")" },
+                new ApiItem { Name = "拿分数并打印", Snippet = "local score = vision.match(\"tpl_A.png\")\nprint(\"分数: \" .. tostring(score))" },
             }},
-            new ApiCat { Name = "输出到 PLC（plc）", Items = new() {
-                new ApiItem { Name = "写 PLC write()", Snippet = "plc.write(200, 1)" },
-                new ApiItem { Name = "读 PLC read()", Snippet = "plc.read(200)" },
+            new ApiCat { Name = "PLC plc", Items = new() {
+                new ApiItem { Name = "write(地址, 值)", Snippet = "plc.write(200, 1)" },
+                new ApiItem { Name = "read(地址)", Snippet = "plc.read(200)" },
+                new ApiItem { Name = "读进来再判断", Snippet = "local v = plc.read(200)\nif v == 1 then\n    print(\"已到位\")\nend" },
             }},
-            new ApiCat { Name = "流程控制", Items = new() {
-                new ApiItem { Name = "延时 sleep()", Snippet = "sleep(50)" },
-                new ApiItem { Name = "条件 if", Snippet = "if score >= 0.85 then\n    \nend" },
-                new ApiItem { Name = "循环 for", Snippet = "for i = 1, 10 do\n    \nend" },
+            new ApiCat { Name = "打印 / 等待", Items = new() {
+                new ApiItem { Name = "print(...) 打一句话", Snippet = "print(\"hello\")" },
+                new ApiItem { Name = "log(...) 记日志", Snippet = "log(\"检查完成\")" },
+                new ApiItem { Name = "sleep(ms) 等一会", Snippet = "sleep(50)" },
+                new ApiItem { Name = "拼接并打印", Snippet = "print(\"结果: \" .. tostring(score))" },
+            }},
+            new ApiCat { Name = "字符串 string", Items = new() {
+                new ApiItem { Name = "format 格式化", Snippet = "string.format(\"%.2f\", 1.234)" },
+                new ApiItem { Name = "sub 截一段", Snippet = "string.sub(s, 1, 4)" },
+                new ApiItem { Name = "len 长度", Snippet = "string.len(s)" },
+                new ApiItem { Name = "rep 重复", Snippet = "string.rep(s, 3)" },
+                new ApiItem { Name = "upper 转大写", Snippet = "string.upper(s)" },
+                new ApiItem { Name = "lower 转小写", Snippet = "string.lower(s)" },
+            }},
+            new ApiCat { Name = "表 table", Items = new() {
+                new ApiItem { Name = "insert 加一个", Snippet = "table.insert(list, v)" },
+                new ApiItem { Name = "remove 删一个", Snippet = "table.remove(list, 1)" },
+                new ApiItem { Name = "concat 拼成字符串", Snippet = "table.concat(list, \",\")" },
+                new ApiItem { Name = "sort 排序", Snippet = "table.sort(list)" },
+                new ApiItem { Name = "遍历 pairs", Snippet = "for k, v in pairs(t) do\n    print(k, v)\nend" },
             }},
             new ApiCat { Name = "计算 math", Items = new() {
-                new ApiItem { Name = "开方 sqrt()", Snippet = "math.sqrt(x)" },
-                new ApiItem { Name = "绝对值 abs()", Snippet = "math.abs(x)" },
-                new ApiItem { Name = "取整 floor()", Snippet = "math.floor(x)" },
+                new ApiItem { Name = "floor 向下取整", Snippet = "math.floor(x)" },
+                new ApiItem { Name = "ceil 向上取整", Snippet = "math.ceil(x)" },
+                new ApiItem { Name = "abs 绝对值", Snippet = "math.abs(x)" },
+                new ApiItem { Name = "sqrt 开方", Snippet = "math.sqrt(x)" },
+                new ApiItem { Name = "max 取最大", Snippet = "math.max(a, b)" },
+                new ApiItem { Name = "min 取最小", Snippet = "math.min(a, b)" },
+                new ApiItem { Name = "pi 圆周率", Snippet = "math.pi" },
             }},
-            new ApiCat { Name = "输出 print", Items = new() {
-                new ApiItem { Name = "打印 print()", Snippet = "print(\"hello\")" },
+            new ApiCat { Name = "流程写法", Items = new() {
+                new ApiItem { Name = "if 如果就", Snippet = "if 条件 then\n    \nend" },
+                new ApiItem { Name = "if-else 如果否则", Snippet = "if 条件 then\n    \nelse\n    \nend" },
+                new ApiItem { Name = "for 数着循环", Snippet = "for i = 1, 10 do\n    \nend" },
+                new ApiItem { Name = "while 一直循环", Snippet = "while 条件 do\n    \nend" },
+                new ApiItem { Name = "repeat 直到", Snippet = "repeat\n    \nuntil 条件" },
+                new ApiItem { Name = "function 定义功能", Snippet = "function 名字(a)\n    return a\nend" },
+                new ApiItem { Name = "local function 本段功能", Snippet = "local function 名字(a)\n    return a\nend" },
+                new ApiItem { Name = "local 声明变量", Snippet = "local 名字 = 0" },
+                new ApiItem { Name = "break 跳出循环", Snippet = "break" },
+            }},
+            new ApiCat { Name = "常用整段", Items = new() {
+                new ApiItem { Name = "拍照 → 匹配 → 判合格 → 写 PLC", Snippet = "local score = vision.match(\"tpl_A.png\")\nif score >= 0.85 then\n    plc.write(200, 1)\nelse\n    plc.write(200, 0)\nend" },
+                new ApiItem { Name = "循环 10 次，每次等 100ms", Snippet = "for i = 1, 10 do\n    print(i)\n    sleep(100)\nend" },
+                new ApiItem { Name = "读 PLC 等到 1（最多等 5 秒）", Snippet = "local t = 0\nwhile plc.read(200) ~= 1 and t < 5000 do\n    sleep(50)\n    t = t + 50\nend\nprint(\"等了 \" .. t .. \" ms\")" },
             }},
         };
 

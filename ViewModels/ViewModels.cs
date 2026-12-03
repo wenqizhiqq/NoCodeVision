@@ -5973,6 +5973,12 @@ public class FlowViewModel : ViewModelBase
 
         public ICommand StepScriptCmd { get; }
 
+    /// <summary>单步进入：进到函数里面一行一行看。</summary>
+    public ICommand StepIntoScriptCmd { get; }
+
+    /// <summary>单步跳出：一直跑到调用它的那一层。</summary>
+    public ICommand StepOutScriptCmd { get; }
+
         public ICommand PauseResumeScriptCmd { get; }
 
         public ICommand ToggleBreakpointCmd { get; }
@@ -6898,7 +6904,29 @@ public class FlowViewModel : ViewModelBase
 
             _luaHost?.SetBreakpoints(Breakpoints);
 
-            _luaHost?.Step(_selectedFlow.ScriptContent);
+            _luaHost?.StepOver(_selectedFlow.ScriptContent);
+
+        }, _ => _selectedFlow != null && _selectedFlow.FlowKind == "Script");
+
+
+
+        StepIntoScriptCmd = new RelayCommand(_ =>
+
+        {
+            if (_selectedFlow == null || _selectedFlow.FlowKind != "Script") return;
+            _luaHost?.SetBreakpoints(Breakpoints);
+            _luaHost?.StepInto(_selectedFlow.ScriptContent);
+
+        }, _ => _selectedFlow != null && _selectedFlow.FlowKind == "Script");
+
+
+
+        StepOutScriptCmd = new RelayCommand(_ =>
+
+        {
+            if (_selectedFlow == null || _selectedFlow.FlowKind != "Script") return;
+            _luaHost?.SetBreakpoints(Breakpoints);
+            _luaHost?.StepOut(_selectedFlow.ScriptContent);
 
         }, _ => _selectedFlow != null && _selectedFlow.FlowKind == "Script");
 

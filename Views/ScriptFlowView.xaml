@@ -108,9 +108,46 @@
                     </DockPanel>
                 </Border>
                 <avalonEdit:TextEditor x:Name="Editor" Grid.Row="1" Margin="6"
-                                        FontFamily="Consolas, 'Courier New', monospace" FontSize="13"
-                                        ShowLineNumbers="True" Background="{StaticResource CanvasBrush}"
+                                        FontFamily="Consolas, Cascadia Mono, 'Courier New'" FontSize="13"
+                                        ShowLineNumbers="True" LineNumbersForeground="#8E8E93"
+                                        Padding="4,6,0,6" Background="White"
                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                <!-- 点变量弹出的小窗：名字 + 值 -->
+                <Popup x:Name="VarPopup" AllowsTransparency="True" StaysOpen="False"
+                       Placement="Mouse" HorizontalOffset="12" VerticalOffset="14">
+                    <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,9" MaxWidth="420">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.22" Color="#000000"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TxtVarName" FontWeight="SemiBold" FontSize="13"
+                                           FontFamily="Consolas, Microsoft YaHei UI" Foreground="{StaticResource AccentBrush}"/>
+                                <TextBlock x:Name="TxtVarMeta" FontSize="10.5" Margin="8,0,0,0"
+                                           Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock x:Name="TxtVarValue" Margin="0,6,0,0" FontFamily="Consolas, Microsoft YaHei UI"
+                                       FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <!-- 输入左括号时弹出的函数签名 -->
+                <Popup x:Name="SigPopup" AllowsTransparency="True" StaysOpen="True"
+                       Placement="Mouse" HorizontalOffset="10" VerticalOffset="18">
+                    <Border Background="White" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                            CornerRadius="8" Padding="11,7" MaxWidth="460">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="10" ShadowDepth="2" Opacity="0.20" Color="#000000"/>
+                        </Border.Effect>
+                        <StackPanel>
+                            <TextBlock x:Name="TxtSignature" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12.5"
+                                       FontWeight="SemiBold" Foreground="{StaticResource AccentDarkBrush}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="TxtSignatureDesc" FontSize="11" Margin="0,3,0,0"
+                                       Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </Popup>
                 <!-- 编辑器底部：单行 print 输出回显 -->
                 <Border Grid.Row="2" Background="{StaticResource CanvasBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="10,5">
                     <DockPanel LastChildFill="True">
@@ -261,10 +298,22 @@
                             <TextBlock Text="运行" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Style="{StaticResource LuaDbgButton}" Background="#007AFF" Command="{Binding StepScriptCmd}" ToolTip="单步执行 (F10)" Margin="6,0,0,0">
+                    <Button Style="{StaticResource LuaDbgButton}" Background="#007AFF" Command="{Binding StepScriptCmd}" ToolTip="单步跳过 (F10)：不进入函数，直接到下一行" Margin="6,0,0,0">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource LuaStepOverIcon}" Width="14" Height="14" Stretch="Uniform" Fill="White" Margin="0,0,6,0" VerticalAlignment="Center"/>
                             <TextBlock Text="单步" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource LuaDbgButton}" Background="#0A84FF" Command="{Binding StepIntoScriptCmd}" ToolTip="单步进入 (F11)：进到函数里面一行一行看" Margin="6,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource LuaStepInIcon}" Width="14" Height="14" Stretch="Uniform" Fill="White" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="进入" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource LuaDbgButton}" Background="#0A84FF" Command="{Binding StepOutScriptCmd}" ToolTip="单步跳出 (Shift+F11)：跑到调用它的那一层" Margin="6,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Data="{StaticResource LuaStepOutIcon}" Width="14" Height="14" Stretch="Uniform" Fill="White" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="跳出" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource LuaDbgButton}" Background="#FF9500" Command="{Binding PauseResumeScriptCmd}" ToolTip="中断 / 继续" Margin="6,0,0,0">
