@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="NoCodeVision.Views.FlowView"
+<UserControl x:Class="NoCodeVision.Views.FlowView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -209,7 +209,7 @@
             </views:VisualFlowView.Style>
         </views:VisualFlowView>
 
-        <!-- 节点图流程视图（FlowKind=NodeGraph：左侧算子库拖到中间画布，右侧仍是同一套步骤属性页） -->
+        <!-- 节点图流程视图（FlowKind=NodeGraph：点「➕ 添加」选算子放到画布上，右侧仍是同一套步骤属性页） -->
         <views:NodeGraphFlowView Grid.Column="1" Margin="16,0" DataContext="{Binding}">
             <views:NodeGraphFlowView.Style>
                 <Style TargetType="UserControl">

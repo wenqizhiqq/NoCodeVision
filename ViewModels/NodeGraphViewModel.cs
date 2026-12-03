@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Input;
 
@@ -9,7 +9,7 @@ namespace NoCodeVision.ViewModels;
 /// <summary>节点图流程的编辑模型：把 VisionFlow.Steps / VisionFlow.Links 包成可拖拽的节点与连线。
 /// 画布上的每次增删移动都直接写回流程本体，所以步骤表格、自动保存和运行器看到的始终是同一份数据。</summary>
 
-public class NodeGraphViewModel : ViewModelBase
+public partial class NodeGraphViewModel : ViewModelBase
 
 {
 

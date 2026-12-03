@@ -272,6 +272,32 @@
             </Style.Triggers>
         </Style>
 
+        <!-- 添加菜单里的一行（和「流程」页同一个样子） -->
+        <Style x:Key="MenuRow" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource HoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="PaletteGroupTitle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -301,59 +327,83 @@
     <!-- 左右两条边界线：把中间工作区和「流程方案」列表、右侧属性页分开 -->
     <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1,0" Padding="12,0">
       <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="176" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 左：算子库（按住拖到右侧画布即生成节点） -->
-        <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource AppleGroupCard}" Padding="10,8">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Top" Style="{StaticResource AppleSectionHeader}" Text="功能库" />
-                <TextBlock DockPanel.Dock="Top"
-                           Text="按住功能拖到右边画布；从一个圆点拉线到下一个圆点，线就是先后顺序。"
-                           FontSize="11" TextWrapping="Wrap"
-                           Foreground="{StaticResource TextMutedBrush}" Margin="0,2,0,8" />
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding NodeGraph.Palette}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,4,0">
-                                    <TextBlock Style="{StaticResource PaletteGroupTitle}" Text="{Binding Name}" />
-                                    <ItemsControl ItemsSource="{Binding Tools}">
+        <!-- 工具栏：和「流程」页一样，点「➕ 添加」弹两级菜单（先选分类，再点算子），点一下就在画布上放一个节点 -->
+        <Border Grid.Row="0" Style="{StaticResource AppleGroupCard}" Padding="14,10" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Grid>
+                    <Button x:Name="NodeAddBtn" Style="{StaticResource AppleBtn}" Content="➕ 添加"
+                            Command="{Binding NodeGraph.ToggleAddMenuCmd}" VerticalAlignment="Center" />
+                    <Popup PlacementTarget="{Binding ElementName=NodeAddBtn}" Placement="Bottom" VerticalOffset="6"
+                           StaysOpen="False" AllowsTransparency="True"
+                           IsOpen="{Binding NodeGraph.IsAddMenuOpen, Mode=TwoWay}">
+                        <Border Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="8" MinWidth="440">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="18" ShadowDepth="3" Opacity="0.18" Color="#000000" />
+                            </Border.Effect>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <!-- 一级：分类 -->
+                                <ListBox Grid.Column="0" Style="{StaticResource AppleListBox}" Background="Transparent" BorderThickness="0"
+                                         ItemsSource="{Binding ToolGroups}" SelectedItem="{Binding SelectedToolGroup}"
+                                         HorizontalContentAlignment="Stretch" MaxHeight="360"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" Style="{StaticResource AppleLabel}" FontSize="13" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Tools.Count}" Style="{StaticResource AppleSubLabel}"
+                                                           FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Rectangle Grid.Column="0" Width="1" HorizontalAlignment="Right" Fill="{StaticResource LineBrush}" Margin="2,4" />
+                                <!-- 二级：算子，点一下加一个节点 -->
+                                <ScrollViewer Grid.Column="1" MaxHeight="360" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding SelectedToolGroup.Tools}" Margin="4,0,0,0">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Style="{StaticResource ToolChip}"
-                                                        PreviewMouseLeftButtonDown="OnToolDown"
-                                                        PreviewMouseMove="OnToolMove">
+                                                <Button Style="{StaticResource MenuRow}" Height="Auto" Padding="10,5" ToolTip="{Binding Desc}"
+                                                        Command="{Binding DataContext.NodeGraph.AddNodeCmd, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}">
                                                     <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Icon}" FontSize="13" Margin="0,0,6,0" />
-                                                        <TextBlock Text="{Binding Name}" FontSize="12"
-                                                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                                                        <TextBlock Text="{Binding Icon}" FontSize="15" Width="22" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" />
                                                     </StackPanel>
-                                                </Border>
+                                                </Button>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </DockPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <Button Style="{StaticResource AppleBtnSecondary}" Content="🗑 删除" Command="{Binding NodeGraph.DeleteSelectedCmd}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Button Style="{StaticResource AppleBtnSecondary}" Content="🧹 清空" Command="{Binding NodeGraph.ClearCmd}" Margin="10,0,0,0" VerticalAlignment="Center" />
+                <Rectangle Width="1" Height="24" Fill="{StaticResource LineBrush}" Margin="12,0" VerticalAlignment="Center" />
+                <Border Style="{StaticResource AppleStatusPill}" Background="{StaticResource AccentSoftBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{StaticResource AccentBrush}" />
+                </Border>
+            </StackPanel>
         </Border>
 
-        <!-- 算子库与画布之间的分隔线 -->
-        <Rectangle Grid.Column="1" Grid.Row="0" Width="1" Margin="10,8" HorizontalAlignment="Center"
-                   Fill="{StaticResource LineBrush}" />
-
         <!-- 中：节点图画布 -->
-        <nodify:NodifyEditor x:Name="Editor" Grid.Column="2" Grid.Row="0"
+        <nodify:NodifyEditor x:Name="Editor" Grid.Row="1"
                              AllowDrop="True"
                              Drop="OnCanvasDrop"
                              DragOver="OnCanvasDragOver"
@@ -378,7 +428,7 @@
         </nodify:NodifyEditor>
 
         <!-- 空画布引导 -->
-        <Border Grid.Column="2" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+        <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Visibility" Value="Collapsed" />
@@ -395,7 +445,7 @@
                 </Style>
             </Border.Style>
             <StackPanel>
-                <TextBlock Text="从左边把功能拖进来" FontSize="14" FontWeight="SemiBold"
+                <TextBlock Text="点上面的「➕ 添加」选一个功能" FontSize="14" FontWeight="SemiBold"
                            Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
                 <TextBlock Text="再用鼠标从方块下方的圆点拉线到下一个方块上方的圆点：线连的先后就是运行顺序。判断、分流、重复这类功能有「真 / 假」两个出口。"
                            FontSize="11" TextWrapping="Wrap" MaxWidth="300" TextAlignment="Center"
@@ -404,7 +454,7 @@
         </Border>
 
         <!-- 右下角缩略图：整张图的全貌。左键点一下或按住拖动，画布立刻跳到那块区域 -->
-        <Border Grid.Column="2" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        <Border Grid.Row="1" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Margin="0,0,16,16" Padding="6" CornerRadius="10"
                 Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
             <StackPanel>
@@ -425,7 +475,7 @@
         </Border>
 
         <!-- 左下角操作提示：把鼠标怎么用直接写在画布上 -->
-        <Border Grid.Column="2" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+        <Border Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                 Margin="16,0,0,16" Padding="10,6" CornerRadius="9" IsHitTestVisible="False"
                 Background="#F2FFFFFF" BorderBrush="{StaticResource LineBrush}" BorderThickness="1">
             <StackPanel>
@@ -437,7 +487,7 @@
         </Border>
 
         <!-- 底部运行控制条：与「流程」页工具栏复用同一套命令（节点图按连线顺序执行） -->
-        <Border Grid.Column="0" Grid.ColumnSpan="3" Grid.Row="1"
+        <Border Grid.Row="2"
                 Style="{StaticResource AppleGroupCard}" Padding="14,10" Margin="0,12,0,0">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource AppleBtn}" Content="▶▶ 运行" Command="{Binding RunCmd}" VerticalAlignment="Center" />
