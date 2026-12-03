@@ -31,10 +31,11 @@
                 <TextBlock Grid.Column="0" x:Name="NameLabel" Text="流程名称" VerticalAlignment="Center" Margin="0,0,10,0"
                            Foreground="{StaticResource TextSecondaryBrush}" />
                 <Border Grid.Column="1" Background="{StaticResource CanvasBrush}" CornerRadius="8" BorderBrush="{StaticResource LineBrush}"
-                        BorderThickness="1" Padding="10,0" Height="34">
+                        BorderThickness="1" Padding="10,0" MinHeight="42">
                     <TextBox x:Name="NameBox" Style="{StaticResource AppleTextField}" TextAlignment="Left" MinWidth="0"
                              HorizontalAlignment="Stretch" ctrl:Hint.Text="比如：上料对位 / 量瓶口尺寸"
-                             VerticalAlignment="Center" FontSize="13" BorderThickness="0"
+                             VerticalAlignment="Center" VerticalContentAlignment="Center"
+                             FontSize="13.5" BorderThickness="0" Padding="0"
                              Background="Transparent" ToolTip="名字已经按「类型-序号」自动起好，不满意直接改" />
                 </Border>
             </Grid>

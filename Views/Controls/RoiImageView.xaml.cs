@@ -167,6 +167,10 @@ namespace NoCodeVision.Views.Controls
                 v._lassoDragging = false;
                 if (v.PixelCanvas.IsMouseCaptured) v.PixelCanvas.ReleaseMouseCapture();
                 v.UpdateModeButtons();
+                // 模式变了必须重画：手绘轮廓只在 Lasso 模式下显示。
+                // 切换步骤时「多边形点」和「框选/手绘模式」是分两次绑过来的，先到点、后到模式，
+                // 这里不补画一次，切换回来就只剩外接虚线框、手绘形状像丢了一样。
+                v.Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(v.RenderRoi));
             }
         }
 
@@ -391,6 +395,7 @@ namespace NoCodeVision.Views.Controls
 
         private void RenderRoi()
         {
+            if (RoiRect == null || RoiPoly == null || RoiTipText == null) return;
             if (ImagePixelWidth <= 0)
             {
                 RoiRect.Visibility = Visibility.Collapsed;
