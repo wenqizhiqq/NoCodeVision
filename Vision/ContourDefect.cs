@@ -6,7 +6,7 @@ using OpenCvSharp;
 namespace NoCodeVision.Vision;
 
 /// <summary>一处外轮廓偏差：原图坐标下的外接框、面积和类型（缺失 / 凸出）。</summary>
-public sealed record ContourDefectSpot(double X, double Y, double W, double H, double Area, string Kind);
+public sealed record ContourDefectSpot(double X, double Y, double W, double H, double Area, string Kind, Point[] Contour);
 
 /// <summary>外轮廓比对参数。</summary>
 public sealed class ContourDefectParam
@@ -112,36 +112,37 @@ public static class ContourDefectFinder
         Collect(missing, "缺失", minArea, maxArea, spots);
 
         var overlay = ToBgr(current);
+        var red = new Scalar(0, 0, 255);
         foreach (var s in spots)
         {
-            var color = s.Kind == "凸出" ? new Scalar(0, 0, 255) : new Scalar(0, 255, 255);
-            Cv2.Rectangle(overlay, new Rect((int)s.X, (int)s.Y, (int)s.W, (int)s.H), color, 2);
-            Cv2.PutText(overlay, s.Kind == "凸出" ? "EXTRA" : "LOSS",
-                new Point((int)s.X, Math.Max(14, (int)s.Y - 4)),
-                HersheyFonts.HersheySimplex, 0.5, color, 1);
+            // 按缺陷的真实轮廓描红边，不用矩形框
+            Cv2.DrawContours(overlay, new[] { s.Contour }, -1, red, 2);
+            string label = (s.Kind == "凸出" ? "EXTRA " : "MISS ") + s.Area.ToString("F0") + "px2";
+            Cv2.PutText(overlay, label, new Point((int)s.X, Math.Max(16, (int)s.Y - 6)),
+                HersheyFonts.HersheySimplex, 0.55, red, 1);
         }
 
         int extraN = spots.Count(s => s.Kind == "凸出");
         int missN = spots.Count(s => s.Kind == "缺失");
+        double extraArea = spots.Where(s => s.Kind == "凸出").Sum(s => s.Area);
+        double missArea = spots.Where(s => s.Kind == "缺失").Sum(s => s.Area);
         string note = spots.Count == 0
-            ? "外轮廓和标准件一致"
-            : $"凸出 {extraN} 处、缺失 {missN} 处；红框=凸出，黄框=缺失";
+            ? "外轮廓和标准件一致，没有缺失或凸出"
+            : $"凸出 {extraN} 处共 {extraArea:F0}px²、缺失 {missN} 处共 {missArea:F0}px²；红色轮廓=缺陷，文字=面积";
         return (spots, overlay, note);
     }
 
     private static void Collect(Mat diff, string kind, double minArea, double maxArea, List<ContourDefectSpot> spots)
     {
-        using var labels = new Mat();
-        using var stats = new Mat();
-        using var centroids = new Mat();
-        int n = Cv2.ConnectedComponentsWithStats(diff, labels, stats, centroids, PixelConnectivity.Connectivity8);
-        for (int i = 1; i < n; i++)
+        Cv2.FindContours(diff, out var contours, out _,
+            RetrievalModes.External, ContourApproximationModes.ApproxSimple);
+        foreach (var c in contours)
         {
-            int x = stats.At<int>(i, 0), y = stats.At<int>(i, 1);
-            int w = stats.At<int>(i, 2), h = stats.At<int>(i, 3);
-            int area = stats.At<int>(i, 4);
-            if (area < minArea || area > maxArea || w < 1 || h < 1) continue;
-            spots.Add(new ContourDefectSpot(x, y, w, h, area, kind));
+            double area = Cv2.ContourArea(c);
+            if (area < minArea || area > maxArea) continue;
+            var r = Cv2.BoundingRect(c);
+            if (r.Width < 1 || r.Height < 1) continue;
+            spots.Add(new ContourDefectSpot(r.X, r.Y, r.Width, r.Height, area, kind, c));
         }
     }
 
