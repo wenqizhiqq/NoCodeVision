@@ -87,17 +87,39 @@ public static class ScratchFinder
 
         // 白噪声经黑帽后同样是「比周围暗的细结构」，光靠阈值分不开：噪声 σ=3 时响应就有 8~9 级，
         // 比淡划痕的 10 级差不了多少。区别在形状——噪声是各方向都有的团块，划痕只在一个方向连着。
-        // 所以沿 0/45/90/135 各做一次「沿线取最小」（1 像素宽、长 7 的线形核腐蚀），取四个方向的最大值：
-        // 整条线都在阈值以上的才留得下来，噪声团块被磨平。
+        // 所以沿 0/45/90/135 各做一次「沿线取最小」（1 像素宽、长 7 的线形核腐蚀）：
+        // 整条线都在阈值以上的才留得下来，团块被磨平。
+        var angs = new[] { 0.0, 45.0, 90.0, 135.0 };
         using var bf = new Mat(bh.Size(), MatType.CV_8UC1, Scalar.All(0));
+        int skipDir = -1;
         if (p.Mode <= 0)
         {
-            foreach (var ang in new[] { 0.0, 45.0, 90.0, 135.0 })
+            var dirs = new Mat[4];
+            var sums = new double[4];
+            for (int k = 0; k < 4; k++)
             {
-                using var mk = LineKernel(MatchLen, ang);
-                using var er = new Mat();
-                Cv2.Erode(bh, er, mk);
-                Cv2.Max(bf, er, bf);
+                using var mk = LineKernel(MatchLen, angs[k]);
+                dirs[k] = new Mat();
+                Cv2.Erode(bh, dirs[k], mk);
+                sums[k] = Cv2.Sum(dirs[k]).Val0;
+            }
+
+            // 拉丝 / 铣削 / 车刀纹都是「同一方向的密集短纹」，会在某一个方向的线形核上普遍起响应，
+            // 而划痕是另一个方向的孤立长线。哪个方向的总响应明显最大就认定是纹理方向，让它不参与——
+            // 否则满屏纹理会把噪声底抬得比划痕还高，真划痕一起被压死。
+            // 门限 1.35 是量出来的：没有纹理的图四个方向基本持平（1.00~1.08），有纹理的到 1.67 以上
+            int best = 0;
+            for (int k = 1; k < 4; k++) if (sums[k] > sums[best]) best = k;
+            int second = best == 0 ? 1 : 0;
+            for (int k = 0; k < 4; k++) if (k != best && sums[k] > sums[second]) second = k;
+            bool textured = sums[best] >= 1.35 * Math.Max(1.0, sums[second]);
+            if (textured) skipDir = best;
+            T($"dirSum={sums[0]:F0}/{sums[1]:F0}/{sums[2]:F0}/{sums[3]:F0} 主方向={angs[best]}° 纹理={textured}");
+
+            for (int k = 0; k < 4; k++)
+            {
+                if (k != skipDir) Cv2.Max(bf, dirs[k], bf);
+                dirs[k].Dispose();
             }
         }
         else bh.CopyTo(bf);
@@ -114,7 +136,7 @@ public static class ScratchFinder
             // 同一个阈值在噪声大的图上会让噪声糊成一片。所以再压一条「响应的 98 分位」当噪声底，
             // 阈值取两者较大值——图越干净阈值越低，图越脏阈值自动跟着抬。
             double noiseHigh = Percentile8U(bf, 0.98);
-            T($"noiseP98={noiseHigh:F0} userTh={th:F2}");
+            T($"noiseP50={Percentile8U(bf, 0.50):F0} P75={Percentile8U(bf, 0.75):F0} P90={Percentile8U(bf, 0.90):F0} P95={Percentile8U(bf, 0.95):F0} P98={noiseHigh:F0} userTh={th:F2}");
             th = Math.Max(th, noiseHigh);
         }
         using var bin = new Mat();
@@ -122,6 +144,9 @@ public static class ScratchFinder
         // 淡划痕在噪声里还是会断成好几截，断一节就短一截、过不了长度门槛：
         // 沿 0/45/90/135 各做一次「线形核闭运算」，把同一条线顺着方向接起来（不会把旁边的东西糊成一片）
         int gapLen = p.Mode <= 0 ? 15 : 21;
+        // 有拉丝纹的图上，15 像素的线形闭运算会把纹理的零散残留顺着方向串成一条条「假长线」，
+        // 串出来的东西几何上跟真划痕几乎一样，后面怎么筛都分不开。所以这种图上只接短断口。
+        if (skipDir >= 0) gapLen = 7;
         foreach (var ang in new[] { 0.0, 45.0, 90.0, 135.0 })
         {
             using var lk = LineKernel(gapLen, ang);
@@ -169,17 +194,21 @@ public static class ScratchFinder
             using (var bhRoi = new Mat(bh, new Rect(x, y, w, h)))
             {
                 double mr = Cv2.Mean(bhRoi, mask).Val0;
-                double need = p.Mode <= 0 ? th * 1.25 : th + 1.5;
+                // 真划痕整条平均响应在 5 以上，噪声团块只有 1.8~2.6，中间空白很大，余量给 15% 就够分
+                double need = p.Mode <= 0 ? th * 1.15 : th + 1.5;
                 T($"  meanResp={mr:F2} need={need:F2}");
                 if (mr < need) { T("  drop: weak"); continue; }
             }
 
-            // 围成一圈的（面板凹槽、标签边框、零件外轮廓）不算划痕：它们里面包着东西
+            // 围成一圈的（面板凹槽、标签边框、零件外轮廓）不算划痕：它们里面包着东西。
+            // 判据要同时看绝对面积和外接框占比：真凹槽的洞有上万像素、占满整个框；
+            // 而一条弯线经闭运算后也会围出个几十上百像素的小空腔，不能算「围成一圈」
+            double holeGate = Math.Max(200.0, 0.15 * w * h);
             Cv2.FindContours(mask, out var cs, out var hier, RetrievalModes.CComp, ContourApproximationModes.ApproxSimple);
             bool hole = false;
             for (int c = 0; c < cs.Length; c++)
             {
-                if (hier[c].Parent >= 0 && Cv2.ContourArea(cs[c]) > 40) { hole = true; break; }
+                if (hier[c].Parent >= 0 && Cv2.ContourArea(cs[c]) > holeGate) { hole = true; T($"  空洞 area={Cv2.ContourArea(cs[c]):F0} 门槛={holeGate:F0}"); break; }
             }
             if (hole) { T("  drop: hole"); continue; }
 
@@ -212,6 +241,7 @@ public static class ScratchFinder
                     bend = Math.Max(0, maxDev - width / 2) / Math.Max(1.0, len);
                 }
             }
+            T($"  bend={bend:F3} 判定门槛={th:F1}");
             if (p.MinBend > 0 && bend < p.MinBend) { T($"  drop: bend {bend:F3} < {p.MinBend:F3}"); continue; }
 
             lines.Add(new ScratchLine(
