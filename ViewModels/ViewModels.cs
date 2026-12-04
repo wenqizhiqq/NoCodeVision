@@ -4110,10 +4110,11 @@ public class FlowViewModel : ViewModelBase
                 {
                     s.TemplateFile = cdGold;
                     s.Number1 = 8;      // 轮廓容差(px)，误报多就调大
-                    s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 0 处、NG（ng 文件夹）约 6 处
+                    s.Number2 = 25;     // 灰度差阈值：浅色凸起跟背景只差二十来级灰度，调大就抓不到
+                    s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 0 处、NG（ng 文件夹）1~2 处
                     s.IndexProbe = 0;   // 零容忍
                     s.OutputVar = "contourDefect";
-                    s.ParamSummary = "模板匹配先对齐，再做标准图−检测图差值；红色轮廓只圈 MISS/EXTRA 区域并标面积";
+                    s.ParamSummary = "外轮廓对齐后比灰度差；红色轮廓只圈 MISS/EXTRA 区域并标面积";
                 }),
                 MkStep(3, "判数值", "有缺/凸就判 NG", s =>
                 {
@@ -9920,7 +9921,25 @@ public class FlowViewModel : ViewModelBase
 
                     Tolerance = step.Number1 <= 0 ? 8 : step.Number1,
 
+                    // 新建步骤的通用数值默认是 100（等于不敏感），按「没填」处理，用默认 25
+
+                    GrayThreshold = step.Number2 <= 0 || step.Number2 >= 90 ? 25 : step.Number2,
+
                 };
+
+                // 只有真的拖过框才算 ROI：新建步骤的默认值是 10,10,120,80，不处理就会只看左上角一小块
+
+                var cdRoi = ScratchRoi(step);
+
+                if (cdRoi is { Width: > 2, Height: > 2 })
+
+                {
+
+                    cdParam.RoiX = cdRoi.Value.X; cdParam.RoiY = cdRoi.Value.Y;
+
+                    cdParam.RoiW = cdRoi.Value.Width; cdParam.RoiH = cdRoi.Value.Height;
+
+                }
 
                 var (cdSpots, cdDraw, cdNote) = ContourDefectFinder.Find(cdCur, cdGold, cdParam);
 
