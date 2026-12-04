@@ -2020,7 +2020,24 @@ public class ProjectViewModel : ViewModelBase
 
     private ProjectItem? _selectedProject;
 
-    public ProjectItem? SelectedProject { get => _selectedProject; set { if (SetField(ref _selectedProject, value)) LoadCurrentProject(); } }
+    public ProjectItem? SelectedProject
+    {
+        get => _selectedProject;
+        set
+        {
+            if (ReferenceEquals(_selectedProject, value)) return;
+
+            // 切工程前先把当前工程改过的参数落盘，否则防抖里挂着的那一下改动会跟着工程一起丢掉
+            if (_selectedProject != null) { try { FlowViewModel.Instance?.SaveNow(); } catch { } }
+
+            if (!SetField(ref _selectedProject, value)) return;
+
+            // 记下用的是哪个工程，下次打开软件直接回到这个工程（按名字记，路径重排也不会串）
+            if (value != null) Helpers.UiState.SetString("Project.Selected", value.ProjectName);
+
+            LoadCurrentProject();
+        }
+    }
 
 
 
@@ -2086,6 +2103,17 @@ public class ProjectViewModel : ViewModelBase
 
             FlowViewModel.NormalizeStepNames(FlowViewModel.Instance.Flows);
 
+            // 换完流程列表要把选中项接上：优先回到上次选的那个流程（同名），没有就选第一个。
+            // 不接的话列表是空的选中，运行按钮一直灰着，还得手动点一下才能跑。
+
+            var lastFlow = Helpers.UiState.GetString("Flow.Selected", "");
+
+            FlowViewModel.Instance.SelectedFlow =
+
+                FlowViewModel.Instance.Flows.FirstOrDefault(f => !string.IsNullOrWhiteSpace(lastFlow) && f.Name == lastFlow)
+
+                ??                 FlowViewModel.Instance.Flows.FirstOrDefault();
+
         }
 
         if (CommunicationViewModel.Instance != null && p.CommConfigs.Count > 0)
@@ -2145,6 +2173,10 @@ public class ProjectViewModel : ViewModelBase
     public ProjectViewModel()
 
     {
+
+        // 先把上次用的工程名抓下来：下面这句 SelectedProject 赋值会把键覆盖成默认工程
+
+        var lastProject = Helpers.UiState.GetString("Project.Selected", "");
 
         SelectedProject = Projects[0];
 
@@ -2350,7 +2382,11 @@ public class ProjectViewModel : ViewModelBase
 
         SyncProjectsWithDisk();
 
-        if (Projects.Count > 0) SelectedProject = Projects[0];
+        // 回到上次用的那个工程；找不到（被删/改名）就退回第一个
+
+        if (Projects.Count > 0)
+            SelectedProject = Projects.FirstOrDefault(p => !string.IsNullOrWhiteSpace(lastProject) && p.ProjectName == lastProject)
+                              ?? Projects[0];
 
 
 
@@ -2466,7 +2502,31 @@ public class ProjectViewModel : ViewModelBase
 
         var json = JsonSerializer.Serialize(item, new JsonSerializerOptions { WriteIndented = true });
 
-        File.WriteAllText(item.ProjectPath, json);
+        // 先写临时文件再整体替换：写到一半被关掉/断电，也不会把工程文件写成半截
+
+        var tmp = item.ProjectPath + ".tmp";
+
+        File.WriteAllText(tmp, json);
+
+        File.Move(tmp, item.ProjectPath, overwrite: true);
+
+    }
+
+
+
+    /// <summary>
+    /// 把运行中的流程 / 通讯配置写回当前工程并存盘。
+    /// 改参数、关软件时都调它：以前只有点「保存」才写 .ncv，改了参数不点保存就丢。
+    /// </summary>
+    public void SaveCurrentProjectNow()
+
+    {
+
+        var p = _selectedProject;
+
+        if (p == null || string.IsNullOrWhiteSpace(p.ProjectPath)) return;
+
+        try { SaveProject(p); } catch { /* 目录不可写等，忽略 */ }
 
     }
 
@@ -4411,6 +4471,11 @@ public class FlowViewModel : ViewModelBase
 
             if (!SetField(ref _selectedFlow, value)) return;
 
+            // 记住这次选的是哪个流程，下次打开软件直接回到它，省得每次都要在列表里再点一下。
+            // 只在真的选中某个流程时记：换工程时列表会先清空（选中变 null），不能把记忆抹掉。
+
+            if (value != null) Helpers.UiState.SetString("Flow.Selected", value.Name);
+
             _stepCursor = 0;
 
             ResetNodeGraphStepping();
@@ -6151,13 +6216,29 @@ public class FlowViewModel : ViewModelBase
 
             RebuildToolOptions(); // 初始化工具箱（默认停在「拍照看图」）
 
+            // 流程有两份存档：flows.json（改参数就存的最新版）和工程文件 .ncv。
+            // flows.json 不记得自己属于哪个工程，所以先问一句：上次存的是不是这个工程的流程？
+            // 是 → 用最新的 flows.json；不是（换了工程）→ 以工程文件为准，免得把 A 工程的流程写进 B 工程。
+
             ProjectViewModel.Instance?.LoadCurrentProject();
 
-            if (!LoadState())
+            if (!IsStateOfCurrentProject() || !LoadState())
 
-                _flows = CreateDefaultFlows();
+            {
+
+                if (_flows.Count == 0) _flows = CreateDefaultFlows();
+
+            }
 
             WireAutoSave();
+
+            // 装完再放开自动保存：等启动这一轮消息跑完（窗口已显示）才允许排保存
+
+            System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+
+                new Action(() => _loading = false),
+
+                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
             var uiCtx = SynchronizationContext.Current;
 
@@ -6186,7 +6267,13 @@ public class FlowViewModel : ViewModelBase
                     CommandManager.InvalidateRequerySuggested();
                 });
 
-            SelectedFlow = Flows.FirstOrDefault();
+            // 回到上次选中的流程；找不到（被删或改名）就退回第一个
+
+            var lastFlow = Helpers.UiState.GetString("Flow.Selected", "");
+
+            SelectedFlow = Flows.FirstOrDefault(f => !string.IsNullOrWhiteSpace(lastFlow) && f.Name == lastFlow)
+
+                          ?? Flows.FirstOrDefault();
 
             SelectedStep = SelectedFlow?.Steps.FirstOrDefault();
 
@@ -8265,7 +8352,13 @@ public class FlowViewModel : ViewModelBase
 
                 var json = JsonSerializer.Serialize(_flows, new JsonSerializerOptions { WriteIndented = true });
 
-                File.WriteAllText(path, json);
+                // 同上：临时文件 + 整体替换，避免留下半截 json 让下次启动读不回来
+
+                var tmp = path + ".tmp";
+
+                File.WriteAllText(tmp, json);
+
+                File.Move(tmp, path, overwrite: true);
 
             }
 
@@ -8276,6 +8369,14 @@ public class FlowViewModel : ViewModelBase
                 foreach (var f in _flows) foreach (var s in f.Steps) ResolveStepPaths(s);
 
             }
+
+            // 记下这套流程属于哪个工程：下次启动靠它判断 flows.json 能不能覆盖工程文件
+
+            Helpers.UiState.SetString("Flow.OwnerProject", ProjectViewModel.Instance?.SelectedProject?.ProjectName ?? "");
+
+            // 顺手写回工程文件 .ncv：以前只有点「保存」才写，改完参数直接关软件就丢了
+
+            ProjectViewModel.Instance?.SaveCurrentProjectNow();
 
         }
 
@@ -8291,11 +8392,50 @@ public class FlowViewModel : ViewModelBase
 
 
 
+    /// <summary>立刻把流程写盘（关软件时用，别等 400ms 防抖；防抖里挂着的改动也一起落下）。</summary>
+
+    public void SaveNow()
+
+    {
+
+        try { _saveTimer?.Stop(); } catch { /* 已经关掉的 Dispatcher，忽略 */ }
+
+        SaveState();
+
+    }
+
+
+
+    /// <summary>flows.json 里那套流程是不是当前这个工程的（没记过/没工程 都当它是，保持老行为）。</summary>
+
+    private static bool IsStateOfCurrentProject()
+
+    {
+
+        var cur = ProjectViewModel.Instance?.SelectedProject?.ProjectName ?? "";
+
+        if (string.IsNullOrWhiteSpace(cur)) return true;
+
+        var owner = Helpers.UiState.GetString("Flow.OwnerProject", "");
+
+        return string.IsNullOrWhiteSpace(owner) || owner == cur;
+
+    }
+
+
+
     private DispatcherTimer? _saveTimer;
+
+    /// <summary>启动装载流程期间为 true：那会儿的集合变化是程序在装数据，不该排保存，
+    /// 否则一开软件就把当前工程文件整体重写一遍。</summary>
+
+    private bool _loading = true;
 
     private void RequestSave()
 
     {
+
+        if (_loading) return;
 
         if (_saveTimer == null)
 

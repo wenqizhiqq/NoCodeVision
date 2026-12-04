@@ -39,6 +39,16 @@ public partial class MainWindow : Window
         // 恢复上次选中的导航页（记录在 bin\Data\ui_state.json）
         Navigate(Math.Clamp(UiState.GetInt("MainWindow.SelectedNav", 0), 0, _views.Length - 1));
         UpdateSaveStatus();
+        // 关软件时兜一次底：400ms 防抖里还挂着的参数改动、当前工程 .ncv、界面状态全部立刻落盘
+        Closing += (_, _) => SaveEverythingNow();
+    }
+
+    /// <summary>关窗前落盘：流程与步骤参数（flows.json）、当前工程（.ncv）、界面状态（ui_state.json）。</summary>
+    private static void SaveEverythingNow()
+    {
+        try { ViewModels.FlowViewModel.Instance?.SaveNow(); } catch { /* 关窗过程中出错不弹框 */ }
+        try { ViewModels.ProjectViewModel.Instance?.SaveCurrentProjectNow(); } catch { }
+        try { UiState.FlushNow(); } catch { }
     }
 
     private void Nav_Click(object sender, RoutedEventArgs e)

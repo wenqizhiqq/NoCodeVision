@@ -1,7 +1,8 @@
 // 全局 UI/配置状态持久化：
 // - 所有可保存状态集中写入 bin\Data\ui_state.json（遵循 AppPaths：不写 C 盘）
 // - 支持两种用法：
-//   1) 标量键值：GetInt / SetInt（如 MainWindow 记住上次选中的导航页）
+//   1) 标量键值：GetInt / SetInt / GetString / SetString
+//      （如 MainWindow 记住上次选中的导航页、上次用的工程和流程）
 //   2) ViewModel 反射快照：AttachVm(key, vm) —— 启动时回填、运行中自动保存
 //      （仅捕获 标量属性 + string集合 + 自定义POCO集合；System.Windows 类型自动跳过）
 // 作者：温启志 编写 ▢ 联系 wx:187-1936-1399
@@ -94,6 +95,25 @@ public static class UiState
         lock (_lock)
         {
             Store[key] = new JsonObject { ["v"] = value };
+            ScheduleFlush();
+        }
+    }
+
+    /// <summary>读一个字符串键（如「上次用的是哪个工程/哪个流程」，按名字记，增删重排都不会串）。</summary>
+    public static string GetString(string key, string fallback)
+    {
+        lock (_lock)
+        {
+            return Store.TryGetValue(key, out var o) && o["v"] is JsonValue v && v.TryGetValue<string>(out var s)
+                ? s : fallback;
+        }
+    }
+
+    public static void SetString(string key, string value)
+    {
+        lock (_lock)
+        {
+            Store[key] = new JsonObject { ["v"] = value ?? "" };
             ScheduleFlush();
         }
     }
@@ -267,7 +287,10 @@ public static class UiState
         {
             var dir = Path.GetDirectoryName(FilePath);
             if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
-            File.WriteAllText(FilePath, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            // 先写临时文件再整体替换，避免半截文件把「上次选中的工程/流程」一起弄丢
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, FilePath, overwrite: true);
         }
         catch { /* 目录不可写等，忽略 */ }
     }
