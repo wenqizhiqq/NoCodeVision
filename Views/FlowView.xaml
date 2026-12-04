@@ -116,13 +116,13 @@
         <DataTemplate x:Key="StepItemTemplate">
             <Grid MinHeight="40">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="170" SharedSizeGroup="StepColFunc" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="StepColFunc" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="70" SharedSizeGroup="StepColTime" />
+                    <ColumnDefinition Width="Auto" SharedSizeGroup="StepColTime" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,4,0">
                     <ctrl:AppleIconTile Glyph="{Binding Icon}" TileSize="20" />
-                    <TextBlock Style="{StaticResource AppleLabel}" Margin="6,0,0,0" MaxWidth="132"
+                    <TextBlock Style="{StaticResource AppleLabel}" Margin="6,0,0,0"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Function}">
                         <TextBlock.Text>
                             <MultiBinding StringFormat="{}{0}. {1}">
@@ -338,9 +338,9 @@
                     <!-- 表头 -->
                     <Grid Grid.Row="0" Height="36" Background="{StaticResource HoverBrush}" Margin="0">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" SharedSizeGroup="StepColFunc" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="StepColFunc" />
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="70" SharedSizeGroup="StepColTime" />
+                            <ColumnDefinition Width="Auto" SharedSizeGroup="StepColTime" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="这一步做什么" Style="{StaticResource AppleSubLabel}" Margin="14,0,4,0" FontWeight="SemiBold" Height="14" VerticalAlignment="Center"
                                    ToolTip="第几步 + 用的是哪个功能" />
@@ -350,7 +350,7 @@
                     </Grid>
                     <ListBox Grid.Row="1" ItemsSource="{Binding SelectedFlow.Steps}" SelectedItem="{Binding SelectedStep}"
                              Style="{StaticResource AppleListBox}" ItemTemplate="{StaticResource StepItemTemplate}"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              local:ListBoxBehaviors.AutoScrollToSelected="True">
                         <ListBox.Resources>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource AppleListBoxItem}">
