@@ -28,16 +28,20 @@ public partial class ZoomPanImage : UserControl
     private double _panX, _panY;
     private const double MinZoom = 0.05, MaxZoom = 20, ZoomStep = 1.2;
 
+    private bool _userTransformed;   // 用户自己缩放/拖过 → 换图、改尺寸都别复位
+    private bool _fitDone;           // 至少成功适配过一次
+    private double _lastW, _lastH;   // 最近一张「有图」的像素尺寸（判断换图是不是同一规格）
+
     public ZoomPanImage()
     {
         InitializeComponent();
-        Loaded += (_, _) => Fit();
-        SizeChanged += (_, _) => { if (!_panning) Fit(); };
+        Loaded += (_, _) => { if (!_fitDone) Fit(); };
+        SizeChanged += (_, _) => { if (!_panning && !_userTransformed) Fit(); };
         AddHandler(PreviewMouseWheelEvent, new MouseWheelEventHandler(OnWheel), true);
         AddHandler(PreviewMouseDownEvent, new MouseButtonEventHandler(OnDown), true);
         AddHandler(PreviewMouseMoveEvent, new MouseEventHandler(OnMove), true);
         AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler(OnUp), true);
-        MouseDoubleClick += (_, _) => Fit();
+        MouseDoubleClick += (_, _) => Fit();   // 双击才是手动复位
     }
 
     private static void OnSourceChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -45,6 +49,13 @@ public partial class ZoomPanImage : UserControl
         var v = (ZoomPanImage)d;
         v.Pic.Source = e.NewValue as ImageSource;
         v.UpdatePixelSize();
+        if (v.Source == null) return;   // 先清空再给图（跑流程中间那一下）：视图先别动，等新图来
+
+        // 同一分辨率的新图（连拍 / 重跑）就保持用户原来的缩放和平移；尺寸变了才重新适配
+        bool sameSize = Math.Abs(v._lastW - v.Pic.Width) < 0.5 && Math.Abs(v._lastH - v.Pic.Height) < 0.5;
+        if (v.Pic.Width > 0) { v._lastW = v.Pic.Width; v._lastH = v.Pic.Height; }
+        if (sameSize) return;
+
         v.Fit();
         // 布局还没量出来时，等一帧再适配
         v.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(v.Fit));
@@ -73,6 +84,8 @@ public partial class ZoomPanImage : UserControl
         Scale.ScaleX = Scale.ScaleY = fit;
         Move.X = (vw - iw * fit) / 2;
         Move.Y = (vh - ih * fit) / 2;
+        _fitDone = true;
+        _userTransformed = false;
     }
 
     private void OnWheel(object sender, MouseWheelEventArgs e)
@@ -87,6 +100,8 @@ public partial class ZoomPanImage : UserControl
         Move.X = p.X - (p.X - Move.X) * (newScale / oldScale);
         Move.Y = p.Y - (p.Y - Move.Y) * (newScale / oldScale);
         Scale.ScaleX = Scale.ScaleY = newScale;
+        _fitDone = true;
+        _userTransformed = true;   // 用户自己动过：之后换图/改尺寸都保持这个视角
         e.Handled = true;
     }
 
@@ -95,6 +110,7 @@ public partial class ZoomPanImage : UserControl
         if (Source == null) return;
         if (e.ChangedButton != MouseButton.Middle && e.ChangedButton != MouseButton.Right) return;
         _panning = true;
+        _userTransformed = true;
         _panFrom = e.GetPosition(Root);
         _panX = Move.X;
         _panY = Move.Y;

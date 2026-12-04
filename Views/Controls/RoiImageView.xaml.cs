@@ -211,6 +211,7 @@ namespace NoCodeVision.Views.Controls
         private double _fitScale = 1.0;       // 适配显示区的缩放比例
         private double _zoomFactor = 1.0;     // 用户在适配基础上的额外倍数（限制 0.5~10）
         private bool _userTransformed;        // 用户手动缩放/平移过 → 尺寸变化时不再自动复位
+        private double _lastPixelW, _lastPixelH; // 最近一张「有图」的像素尺寸：换图时同规格就不复位视图
         private bool _panning;                // 中键拖动进行中
         private Point _panOrigin;             // 拖动起点（Root 坐标）
         private double _panBaseX, _panBaseY;  // 拖动起点时的平移量
@@ -243,9 +244,13 @@ namespace NoCodeVision.Views.Controls
             if (sw <= 0 || sh <= 0 || vw <= 0 || vh <= 0) return;
             _fitScale = Math.Min(vw / sw, vh / sh);
             if (_userTransformed)
-                PixelScale.ScaleX = PixelScale.ScaleY = _fitScale * _zoomFactor;
-            else
-                FitToView();
+            {
+                // 用户自己调过视角：显示区尺寸变了也别动他的画面，只把倍率按新适配比例换算回来，
+                // 这样下一次滚轮缩放还从当前大小接着走，不会突然跳一下
+                if (_fitScale > 0) _zoomFactor = Math.Clamp(CurrentScale / _fitScale, 0.5, 10.0);
+                return;
+            }
+            FitToView();
         }
 
         /// <summary>复位：按当前显示区适配（最大化铺满、不裁切）并居中。</summary>
@@ -331,8 +336,15 @@ namespace NoCodeVision.Views.Controls
             {
                 v.Img.Source = v.SourceImage;
                 v.DefectLayer.Source = null;
+                bool keepView = false;
                 if (v.SourceImage is System.Windows.Media.Imaging.BitmapSource bmp)
                 {
+                    // 同一分辨率的新图 = 连拍/重跑：用户自己缩放平移过的视角保持不动，别再拉回复位
+                    bool sameSize = Math.Abs(v._lastPixelW - bmp.PixelWidth) < 0.5
+                                 && Math.Abs(v._lastPixelH - bmp.PixelHeight) < 0.5;
+                    keepView = sameSize;
+                    v._lastPixelW = bmp.PixelWidth;
+                    v._lastPixelH = bmp.PixelHeight;
                     v.ImagePixelWidth = bmp.PixelWidth;
                     v.ImagePixelHeight = bmp.PixelHeight;
                     // 像素画布尺寸 = 图像原生像素尺寸；显示缩放交给 LayoutTransform
@@ -355,7 +367,10 @@ namespace NoCodeVision.Views.Controls
                     v.PixelCanvas.Width = 0;
                     v.PixelCanvas.Height = 0;
                     v.Placeholder.Visibility = Visibility.Visible;
+                    return;   // 只是先清空（跑流程中间那一下）：别复位，等新图来还接着用原来的视角
                 }
+                // 尺寸变了（或者原来没图）才复位；同一规格的新图保持用户自己的缩放和平移
+                if (keepView) return;
                 v._userTransformed = false;
                 v.UpdateFit();
                 v.Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(v.UpdateFit));
