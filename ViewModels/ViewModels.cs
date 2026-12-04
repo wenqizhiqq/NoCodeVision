@@ -6248,6 +6248,9 @@ public class FlowViewModel : ViewModelBase
 
     public ICommand StepRunCmd { get; }
 
+    /// <summary>只重跑步骤清单里选中的那一行（改完参数不用从头跑一遍）。</summary>
+    public ICommand RunSelectedCmd { get; }
+
     public ICommand RunDefectCmd { get; }
 
     public ICommand PauseResumeCmd { get; }
@@ -7121,6 +7124,86 @@ public class FlowViewModel : ViewModelBase
             Status = "单步完成 · 第" + step.Index + "步 " + step.Name;
 
         }, _ => _selectedFlow != null && _selectedFlow.Steps.Count > 0 && !IsRunning);
+
+
+
+        RunSelectedCmd = new RelayCommand(_ =>
+
+        {
+
+            if (_selectedFlow == null || _selectedStep == null) return;
+
+            // 逻辑流程是按节点连线跑的，没有「行」的概念：退化成跑一次整图
+            if (_selectedFlow.FlowKind == "NodeGraph")
+
+            {
+
+                StepNodeGraphOnce(_selectedFlow);
+
+                return;
+
+            }
+
+            var step = _selectedStep;
+
+            var matcher = new RotatedTemplateMatcher();
+
+            // 只跑一行也得有输入图：还没图就先把「拍张照片」跑一下，
+            // 否则找边/找划痕这些算子拿到的都是空图，一律报失败
+            if (step.StepType != "ImageCapture" && (_sharedImage == null || _sharedImage.Empty()))
+
+            {
+
+                var cap = _selectedFlow.Steps.FirstOrDefault(x => x.StepType == "ImageCapture");
+
+                if (cap != null)
+
+                {
+
+                    SelectedStep = cap;
+
+                    RunStep(cap, matcher);
+
+                    PublishPreview();
+
+                }
+
+            }
+
+            SelectedStep = step;
+
+            // 重读照片时先把上一张放掉，免得连点几次攒一堆 Mat
+            if (step.StepType == "ImageCapture") { _sharedImage?.Dispose(); _sharedImage = null; }
+
+            try
+
+            {
+
+                RunStep(step, matcher);
+
+                PublishPreview();
+
+                int at = _selectedFlow.Steps.IndexOf(step);
+
+                if (at >= 0) _stepCursor = NextStepIndex(at);   // 接着点「单步运行」就从这行的下一行走
+
+                Status = $"已重跑选中行 · 第{step.Index}步 {step.Name}";
+
+            }
+
+            catch (Exception ex)
+
+            {
+
+                step.ActualValue = "异常：" + ex.Message;
+
+                step.StatusText = "出错";
+
+                Status = $"第{step.Index}步出错：{ex.Message}";
+
+            }
+
+        }, _ => _selectedFlow != null && _selectedFlow.Steps.Count > 0 && _selectedStep != null && !IsRunning);
 
 
 

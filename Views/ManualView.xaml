@@ -334,7 +334,7 @@
 
                     <StackPanel Style="{StaticResource ManualItem}">
                         <TextBlock Style="{StaticResource ManualItemTitle}" Text="3.4 上面那几个运行按钮" />
-                        <TextBlock Style="{StaticResource ManualItemBody}" Text="▶▶ 全部运行 = 从头跑到底；▶ 单步运行 = 点一次走一步；⏸ 暂停 / ⏹ 停止 = 随时控制；右边的小药丸显示当前状态。每步右边的「耗时(ms)」可以看哪一步慢。" />
+                        <TextBlock Style="{StaticResource ManualItemBody}" Text="▶▶ 全部运行 = 从头跑到底；▶ 单步运行 = 点一次走一步；↻ 运行选择行 = 只重跑清单里选中的那一行（改个门槛想立刻看效果，用它最快，不用从头跑）；⏸ 暂停 / ⏹ 停止 = 随时控制；右边的小药丸显示当前状态。每步右边的「耗时(ms)」可以看哪一步慢。" />
                     </StackPanel>
                     <Rectangle Style="{StaticResource AppleDivider}" />
 
