@@ -9924,6 +9924,9 @@ public class FlowViewModel : ViewModelBase
 
                 var (cdSpots, cdDraw, cdNote) = ContourDefectFinder.Find(cdCur, cdGold, cdParam);
 
+                // 先克隆一份给后面的「显示结果」当底图；cdDraw 只用于当前这步预览，马上释放。
+                var cdHeat = cdDraw.Clone();
+
                 using (cdDraw) ResultImage = MatToBitmapSource(cdDraw);
 
                 int cdAllow = (int)Math.Max(0, step.IndexProbe);
@@ -9942,7 +9945,7 @@ public class FlowViewModel : ViewModelBase
 
                     {
 
-                        Heat = cdDraw.Clone(),   // 让「显示结果」拿描好红轮廓的图当底图，而不是回退到原图
+                        Heat = cdHeat,   // 让「显示结果」拿描好红轮廓的图当底图，而不是回退到原图
 
                         Value = cdSpots.Count, HasPoint = true,
 
@@ -9962,7 +9965,7 @@ public class FlowViewModel : ViewModelBase
 
                     Done("外轮廓正常", cdNote);
 
-                    GeoPut(step, new GeoResult { Heat = cdDraw.Clone(), Value = 0 });
+                    GeoPut(step, new GeoResult { Heat = cdHeat, Value = 0 });
 
                 }
 
