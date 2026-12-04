@@ -4474,7 +4474,19 @@ public class FlowViewModel : ViewModelBase
 
     public string[] CaptureModes { get; } = { "采集相机", "迈德威视相机", "打开文件夹", "打开文件" };
 
-    public string[] MatchModes { get; } = { "灰度匹配", "轮廓匹配" };
+    /// <summary>「图里找图案」一个算子里的三种找法：普通（灰度）、赶节拍（快速）、只看外形（轮廓）。</summary>
+    public string[] MatchModes { get; } = { "灰度匹配", "快速匹配", "轮廓匹配" };
+
+    private const string MmContour = "轮廓匹配";
+    private const string MmFast = "快速匹配";
+
+    /// <summary>快速档不另写一套算法：先把图缩小几层、只在稀疏点上取样，少走大量位置换速度。</summary>
+    private static (int Pyramid, int Dense) MatchSpeed(VisionFlowStep step)
+    {
+        bool fast = step.MatchMode == MmFast;
+        int pyramid = (int)step.PyramidLevel;
+        return fast ? (Math.Max(3, pyramid), 0) : (pyramid, step.DenseMode);
+    }
 
     public string[] PropTabs { get; } = { "图像", "Lua", "参数设置" };
 
@@ -4846,7 +4858,7 @@ public class FlowViewModel : ViewModelBase
 
                     }
 
-                    if (_selectedStep.MatchMode == MatchModes[1]) ScheduleTemplateContourRefresh();
+                    if (_selectedStep.MatchMode == MmContour) ScheduleTemplateContourRefresh();
 
                     else TemplateContourOverlay = null;
 
@@ -4904,7 +4916,7 @@ public class FlowViewModel : ViewModelBase
 
         {
 
-            if (_selectedStep?.MatchMode == MatchModes[1]) ScheduleTemplateContourRefresh();
+            if (_selectedStep?.MatchMode == MmContour) ScheduleTemplateContourRefresh();
 
             else TemplateContourOverlay = null;
 
@@ -4964,7 +4976,7 @@ public class FlowViewModel : ViewModelBase
 
         var step = _selectedStep;
 
-        if (step == null || step.MatchMode != MatchModes[1])
+        if (step == null || step.MatchMode != MmContour)
 
         {
 
@@ -9949,15 +9961,16 @@ public class FlowViewModel : ViewModelBase
 
                 tmMatcher.ScaleRange = step.ScaleRange;
 
+                var tmSpeed = MatchSpeed(step);
                 var tmResults = tmMatcher.Match(
-                    step.PyramidLevel,
+                    tmSpeed.Pyramid,
                     step.AngleStart,
                     step.AngleStop > 0 ? step.AngleStop : 180,
                     step.AngleStep <= 0 ? 1 : step.AngleStep,
                     Math.Clamp(step.ScoreThreshold <= 0 ? 0.7 : step.ScoreThreshold, 0.05, 0.99),
                     step.Overlap <= 0 ? 0.5 : step.Overlap,
                     (int)Math.Max(1, step.TopN),
-                    step.DenseMode);
+                    tmSpeed.Dense);
 
                 tmResults = tmResults.OrderByDescending(r => r.Score).ToList();
 
@@ -13207,9 +13220,11 @@ public class FlowViewModel : ViewModelBase
 
                         matcher.ScaleRange = step.ScaleRange;
 
-                        var results = matcher.Match(step.PyramidLevel, step.AngleStart, step.AngleStop, step.AngleStep,
+                        var speed = MatchSpeed(step);
 
-                            step.ScoreThreshold, step.Overlap, step.TopN, step.DenseMode);
+                        var results = matcher.Match(speed.Pyramid, step.AngleStart, step.AngleStop, step.AngleStep,
+
+                            step.ScoreThreshold, step.Overlap, step.TopN, speed.Dense);
 
                         // 底层按搜索顺序返回，不保证第一个就是分最高的；不排序会拿次优结果当目标
 

@@ -1165,6 +1165,24 @@
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="130"
                                       ItemsSource="{Binding MatchModes}" SelectedItem="{Binding SelectedStep.MatchMode, FallbackValue='灰度匹配'}" />
                         </DockPanel>
+                        <!-- 三种找法的大白话说明：跟着下拉变，不用记术语 -->
+                        <Border Margin="16,2,16,6" Background="{StaticResource CanvasBrush}" CornerRadius="8" Padding="10,6">
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="普通找图：整张图逐点比灰度，最准。光照稳定、工件表面干净，就用第一个。" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedStep.MatchMode}" Value="快速匹配">
+                                                <Setter Property="Text" Value="快速找图：自动把图缩小至少 3 层、只在稀疏位置取样，速度最快。节拍紧、图案明显时用；会比普通找法略糙一点。" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedStep.MatchMode}" Value="轮廓匹配">
+                                                <Setter Property="Text" Value="按外形找：只看边缘轮廓，不看明暗。光照忽明忽暗、表面反光时用；速度最慢。" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
                         <!-- 轮廓匹配参数：仅轮廓匹配时显示（滑块 + 输入框） -->
                         <Border>
                             <Border.Style>
