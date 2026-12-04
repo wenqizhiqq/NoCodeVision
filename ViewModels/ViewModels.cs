@@ -4113,7 +4113,7 @@ public class FlowViewModel : ViewModelBase
                     s.AreaMin = 80;     // 最小缺陷面积(px²)，实测 OK 0 处、NG（ng 文件夹）约 6 处
                     s.IndexProbe = 0;   // 零容忍
                     s.OutputVar = "contourDefect";
-                    s.ParamSummary = "标准轮廓点算有符号距离(外正内负,px)，左右两半分段；红色轮廓+MISS/EXTRA 深度";
+                    s.ParamSummary = "模板匹配先对齐，再做标准图−检测图差值；红色轮廓只圈 MISS/EXTRA 区域并标面积";
                 }),
                 MkStep(3, "判数值", "有缺/凸就判 NG", s =>
                 {
@@ -4123,7 +4123,7 @@ public class FlowViewModel : ViewModelBase
                 MkStep(4, "显示结果", "画到图上", s =>
                 {
                     s.CompareSource = "第2步"; s.MeasureType = "只要文字"; s.NotifyMessage = "CONTOUR";
-                    s.ParamSummary = "底图用第2步描好的红轮廓；不画矩形，只写 OK/NG 和异常段数";
+                    s.ParamSummary = "底图用第2步描好的红轮廓；不画矩形，只写 OK/NG 和异常处数";
                 }),
             };
             return;
@@ -6234,7 +6234,7 @@ public class FlowViewModel : ViewModelBase
                 ("board", "示例：标定板怎么用（量格子算毫米）", "拍张照片（读标定板图）→ 量间距（顺着格子往下数边，看一格是多少像素）→ 手动校准（格子实际毫米数 ÷ 像素间距，填进 X/Y 比例）→ 说句话（再提示一遍算法）（4 步，样张在 SampleImages\\标定板 里，一格约 21 像素、按 10mm 算；换成自己拍的板子，改第 2 步的框、第 3 步的比例）"),
                 ("measure", "示例：量孔径判合格", "拍张照片（读零件图）→ 精确找圆（量中间圆孔，给出圆心和半径）→ 判数值（半径在 88~92 之间算合格，按你的图纸公差改）→ 显示结果（4 步，样张在 SampleImages\\量尺寸 里，孔半径 90.07 像素；想看不合格的样子，把第 1 步的图换成「不良\\零件_孔大.png」）"),
                 ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）"),
-                ("contour", "示例：外轮廓缺失/凸出检测", "拍张照片 → 查外轮廓缺凸（标准轮廓点算有符号距离，外正内负、单位 px，左右两半分段，红色轮廓+深度文字）→ 判数值（零容忍）→ 显示结果（4 步，样张在 SampleImages\\外轮廓检测 里）")), out var key, out var name)) return;
+                ("contour", "示例：外轮廓缺失/凸出检测", "拍张照片 → 查外轮廓缺凸（模板匹配先对齐，再做标准图−检测图差值，红色轮廓只圈多料/缺料并标面积）→ 判数值（零容忍）→ 显示结果（4 步，样张在 SampleImages\\外轮廓检测 里）")), out var key, out var name)) return;
             var flow = new VisionFlow { Name = name, Icon = "🔀" };
             ApplyFlowTemplate(flow, key);
             Flows.Add(flow);
@@ -9939,7 +9939,7 @@ public class FlowViewModel : ViewModelBase
 
                     var d0 = cdSpots[0];
 
-                    Done($"外轮廓异常 {cdSpots.Count} 段，第一处 {d0.Kind} {d0.MaxDepth:F0}px（约 {d0.Area:F0}px²） @({d0.X + d0.W / 2:F0},{d0.Y + d0.H / 2:F0})", cdNote);
+                    Done($"外轮廓异常 {cdSpots.Count} 处，第一处 {d0.Kind} {d0.Area:F0}px² @({d0.X + d0.W / 2:F0},{d0.Y + d0.H / 2:F0})", cdNote);
 
                     GeoPut(step, new GeoResult
 
