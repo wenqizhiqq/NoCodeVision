@@ -504,10 +504,11 @@ public class VisionFlowStep : ViewModelBase
 
 
 
-    /// <summary>找划痕：偏离直线的比例下限（0.05=5%）。标签边框、面板凹槽都是笔直的线，偏离很小；真划痕是弯的。</summary>
+    /// <summary>找划痕：偏离直线的比例下限（0.05=5%）。填 0 = 直线也算划痕（默认，细划痕常常是笔直的）；
+    /// 只有当面板凹槽、标签边框这类笔直线条被误报时才调大。</summary>
     public double BendMin { get => _bendMin; set => SetField(ref _bendMin, value); }
 
-    private double _bendMin = 0.05;
+    private double _bendMin;
 
     public double Number3 { get => _number3; set => SetField(ref _number3, value); }
 
@@ -4110,6 +4111,33 @@ public class FlowViewModel : ViewModelBase
             return;
         }
 
+        if (key == "thin")
+        {
+            // 找细划痕：拍张照片 → 找划痕（细划痕模式）→ 判个数（零容忍）→ 显示结果
+            // 样张在 SampleImages\细线检测：异常 12 张（含字符块、矩形凹槽、圆环、强噪声、弯线等干扰）、正常 8 张
+            var thinDir = Helpers.AppPaths.ToStoredPath(Helpers.AppPaths.ResolvePath(@"SampleImages\细线检测\异常"));
+            flow.Steps = new ObservableCollection<VisionFlowStep>
+            {
+                MkStep(1, "拍张照片", "读细线样张", s =>
+                {
+                    s.CaptureMode = "打开文件夹"; s.FolderPath = thinDir;
+                    s.ParamSummary = "读「细线检测\\异常」里的样张（换自己的图就改文件夹）";
+                }),
+                MkStep(2, "找划痕", "找细划痕", s =>
+                {
+                    s.MatchMode = "细划痕";   // 原分辨率 + 线形匹配滤波，专找 1~3 像素宽的淡线
+                    s.Number1 = 95;           // 灵敏度：淡线要 90 以上才稳
+                    s.Number2 = 200;          // 最短长度（原图像素）
+                    s.AreaMax = 44;           // 最大线宽，超过就不算划痕
+                    s.BendMin = 0;            // 细划痕常常是笔直的，不按弯曲度挡
+                    s.IndexProbe = 0;         // 零容忍
+                }),
+                MkStep(3, "判数值", "划痕判定", s => { s.CompareSource = "第2步"; s.AreaMin = 0; s.AreaMax = 0; }),
+                MkStep(4, "显示结果", "画到图上", s => { s.CompareSource = "第2步"; s.MeasureType = "框"; }),
+            };
+            return;
+        }
+
         if (key == "burr")
         {
             // 查毛刺：拍图 → 图里找图案（定位，位置/角度变了也能找到）→ 画ROI跟着定位 → 找毛刺 → 判个数 → 显示结果
@@ -6456,6 +6484,7 @@ public class FlowViewModel : ViewModelBase
                 ("edge", "示例：真图找边（难例）", "拍张照片 → 精找直线（暗场里一条很淡的亮带，满屏灰尘）→ 显示结果（3 步，图在「真图找边」工程里）"),
                 ("align", "示例：对位（9张照片标定 + 5张照片转中心 + XYR 发 Modbus）", "读标准件 → 九点平移标定（给 9 张走位照片 + 模板图，自动算出 X/Y 像素当量）→ 五点旋转标定（给 5 张转角照片，自动算出旋转中心）→ 找标准 mark → 读当前件 → 找当前 mark → 对位换算（ΔX、ΔY 毫米 + ΔR 度）→ Modbus 写 ×3 → 显示结果（11 步，照片在「对位标定」工程里；PLC 地址记得改成自己的。相机有畸变的话，先用「镜头标定」拍棋盘格，再在拍照后面加一步「去畸变」）"),
                 ("scratch", "示例：找划痕（免训练）", "拍张照片 → 找划痕（不用标准图、不用训练）→ 判个数 → 显示结果（4 步，图在「上相机划痕」工程里）"),
+                ("thin", "示例：找细划痕（1~3 像素的淡线）", "拍张照片 → 找划痕（切到「细划痕」模式：原分辨率不缩放、线形匹配滤波压噪声，专找 1~3 像素宽、和背景只差几级灰度的线）→ 判个数（零容忍）→ 显示结果（4 步，样张在 SampleImages\\细线检测 里：12 张异常 + 8 张正常，含字符块/矩形凹槽/圆环/强噪声/弯线等干扰。灵敏度 95、最短 200 像素，实测 20 张全对）"),
                 ("board", "示例：标定板怎么用（量格子算毫米）", "拍张照片（读标定板图）→ 量间距（顺着格子往下数边，看一格是多少像素）→ 手动校准（格子实际毫米数 ÷ 像素间距，填进 X/Y 比例）→ 说句话（再提示一遍算法）（4 步，样张在 SampleImages\\标定板 里，一格约 21 像素、按 10mm 算；换成自己拍的板子，改第 2 步的框、第 3 步的比例）"),
                 ("measure", "示例：量孔径判合格", "拍张照片（读零件图）→ 精确找圆（量中间圆孔，给出圆心和半径）→ 判数值（半径在 88~92 之间算合格，按你的图纸公差改）→ 显示结果（4 步，样张在 SampleImages\\量尺寸 里，孔半径 90.07 像素；想看不合格的样子，把第 1 步的图换成「不良\\零件_孔大.png」）"),
                 ("burr", "示例：查毛刺判 NG", "拍张照片 → 图里找图案（定位工件，位置/角度变了也能找到）→ 画ROI(跟随定位) → 找毛刺（和标准轮廓比，红轮廓+文字）→ 判个数（零容忍）→ 显示结果（6 步，样张在 SampleImages\\毛刺检测 里）"),
@@ -9675,7 +9704,13 @@ public class FlowViewModel : ViewModelBase
 
                     var l0 = scLines[0];
 
-                    Done($"划痕 {scLines.Count} 处，最长 {l0.Length:F0} 像素 @({l0.X + l0.W / 2:F0},{l0.Y + l0.H / 2:F0})", scNote);
+                    // 结果写详细：前几处都把「多长、多宽、中心在哪」列出来
+
+                    string scList = string.Join("、", scLines.Take(3)
+
+                        .Select(l => $"{l.Length:F0}px 长 × {l.Width:F1}px 宽 @({l.X + l.W / 2:F0},{l.Y + l.H / 2:F0})"));
+
+                    Done($"划痕 {scLines.Count} 处{(scLines.Count > 3 ? "（列前 3 处）" : "")}：{scList}", scNote);
 
                     GeoPut(step, new GeoResult
 

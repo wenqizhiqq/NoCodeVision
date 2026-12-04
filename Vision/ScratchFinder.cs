@@ -36,17 +36,28 @@ public sealed class ScratchParam
 /// 免训练的「找划痕」：不需要标准图、不需要训练。
 /// 做法：黑帽（比周围暗的细线会被提亮）→ 阈值 → 连通域 →
 /// 按「长、细、不实心、不围成一圈」四个条件留下真正的线条。
-/// 半分辨率上计算（快 4 倍），参数按原图像素给，内部分别换算。
+/// 细划痕按原分辨率算（缩一半会把它抹掉），一般/粗划痕用半分辨率（快 4 倍）；
+/// 参数都按原图像素给，内部分别换算。
 /// </summary>
 public static class ScratchFinder
 {
-    private const double WorkScale = 0.5;
+    /// <summary>打开后每个候选框的判定过程打到控制台，调参时用（默认关）。</summary>
+    public static bool Trace;
+
+    /// <summary>细划痕线形匹配滤波的方向核长度（原图像素，奇数）。</summary>
+    private const int MatchLen = 7;
+
+    private static void T(string s) { if (Trace) System.Console.WriteLine("   [dbg] " + s); }
 
     public static (List<ScratchLine> lines, Mat response, string note) Find(Mat src, ScratchParam p)
     {
         var lines = new List<ScratchLine>();
         var resp = new Mat();
         if (src == null || src.Empty()) return (lines, resp, "没有图");
+
+        // 细划痕只有 1~3 像素宽，缩一半就只剩 1 像素、对比度也掉一半，淡淡的一条就没了；
+        // 所以细划痕按原分辨率算，一般/粗划痕才用半分辨率（快 4 倍）
+        double WorkScale = p.Mode <= 0 ? 1.0 : 0.5;
 
         using var gray = ToGray(src);
         int sw = Math.Max(1, (int)Math.Round(gray.Width * WorkScale));
@@ -68,17 +79,57 @@ public static class ScratchFinder
 
         using var g = new Mat();
         Cv2.GaussianBlur(work, g, new Size(3, 3), 0, 0, BorderTypes.Reflect);
-        // 黑帽核比划痕宽一点才压得住：细划痕用 11，一般 21，粗的 31（半分辨率）
-        int hatK = p.Mode <= 0 ? 11 : p.Mode >= 2 ? 31 : 21;
+        // 黑帽核比划痕宽一点才压得住：细划痕用 9（原分辨率），一般 21、粗的 31（半分辨率）
+        int hatK = p.Mode <= 0 ? 9 : p.Mode >= 2 ? 31 : 21;
         using var kernel = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(hatK, hatK));
         using var bh = new Mat();
         Cv2.MorphologyEx(g, bh, MorphTypes.BlackHat, kernel);
-        bh.CopyTo(resp);
 
-        double th = Math.Max(4.0, (140.0 - Math.Clamp(p.Sensitivity, 0, 100)) * (p.Mode <= 0 ? 0.35 : 1.0));
+        // 白噪声经黑帽后同样是「比周围暗的细结构」，光靠阈值分不开：噪声 σ=3 时响应就有 8~9 级，
+        // 比淡划痕的 10 级差不了多少。区别在形状——噪声是各方向都有的团块，划痕只在一个方向连着。
+        // 所以沿 0/45/90/135 各做一次「沿线取最小」（1 像素宽、长 7 的线形核腐蚀），取四个方向的最大值：
+        // 整条线都在阈值以上的才留得下来，噪声团块被磨平。
+        using var bf = new Mat(bh.Size(), MatType.CV_8UC1, Scalar.All(0));
+        if (p.Mode <= 0)
+        {
+            foreach (var ang in new[] { 0.0, 45.0, 90.0, 135.0 })
+            {
+                using var mk = LineKernel(MatchLen, ang);
+                using var er = new Mat();
+                Cv2.Erode(bh, er, mk);
+                Cv2.Max(bf, er, bf);
+            }
+        }
+        else bh.CopyTo(bf);
+        bf.CopyTo(resp);
+
+        // 细划痕跟背景常常只差十来级灰度，阈值下限压到 3；灵敏度 100 就是"提出来就认"。
+        // 细划痕的信噪比本来就低（淡线峰值 8~10 级，噪声 P99 就有 5 级），阈值涨一点就整条断掉，
+        // 所以它的灵敏度曲线要放缓（每 10 点灵敏度只差 1 级），一般/粗划痕才按 0.5/点
+        double sens = Math.Clamp(p.Sensitivity, 0, 100);
+        double th = p.Mode <= 0 ? 3.0 + (100.0 - sens) * 0.07 : 5.0 + (100.0 - sens) * 0.50;
+        if (p.Mode <= 0)
+        {
+            // 光有固定阈值不行：噪声小的图响应本来就只有 2~3 级，噪声大的图（σ5）整体抬到 8 级，
+            // 同一个阈值在噪声大的图上会让噪声糊成一片。所以再压一条「响应的 98 分位」当噪声底，
+            // 阈值取两者较大值——图越干净阈值越低，图越脏阈值自动跟着抬。
+            double noiseHigh = Percentile8U(bf, 0.98);
+            T($"noiseP98={noiseHigh:F0} userTh={th:F2}");
+            th = Math.Max(th, noiseHigh);
+        }
         using var bin = new Mat();
-        Cv2.Threshold(bh, bin, th, 255, ThresholdTypes.Binary);
-        using var k5 = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(5, 5));
+        Cv2.Threshold(bf, bin, th, 255, ThresholdTypes.Binary);
+        // 淡划痕在噪声里还是会断成好几截，断一节就短一截、过不了长度门槛：
+        // 沿 0/45/90/135 各做一次「线形核闭运算」，把同一条线顺着方向接起来（不会把旁边的东西糊成一片）
+        int gapLen = p.Mode <= 0 ? 15 : 21;
+        foreach (var ang in new[] { 0.0, 45.0, 90.0, 135.0 })
+        {
+            using var lk = LineKernel(gapLen, ang);
+            Cv2.MorphologyEx(bin, bin, MorphTypes.Close, lk);
+        }
+
+        int closeK = p.Mode <= 0 ? 3 : 5;
+        using var k5 = Cv2.GetStructuringElement(MorphShapes.Ellipse, new Size(closeK, closeK));
         Cv2.MorphologyEx(bin, bin, MorphTypes.Close, k5);
 
         using var labels = new Mat();
@@ -96,16 +147,32 @@ public static class ScratchFinder
             int x = stats.At<int>(i, 0), y = stats.At<int>(i, 1);
             int w = stats.At<int>(i, 2), h = stats.At<int>(i, 3);
             int area = stats.At<int>(i, 4);
-            if (area < 120 || w < 2 || h < 2) continue;
+            // 细划痕本来就又细又短，面积门槛跟着放宽
+            if (area < (p.Mode <= 0 ? 40 : 120) || w < 2 || h < 2) continue;
 
             double len = Math.Sqrt((double)w * w + (double)h * h);
             if (len < minLen) continue;
+            T($"comp{i} box=({x},{y},{w}x{h}) area={area} len={len:F0}");
             double fill = area / (double)(w * h);
-            if (fill > maxFill) continue;
+            // 实心块（字、条码块）要挡；但横平竖直的长条，外接框本来就贴着线，fill 天然接近 1，不能按 fill 挡，
+            // 只有「两个方向都不细」的才算块
+            if (fill > maxFill && Math.Min(w, h) > Math.Max(6.0, maxW * 0.5)) { T($"  drop: fill {fill:F2}"); continue; }
 
             using var roiLabels = new Mat(labels, new Rect(x, y, w, h));
             using var mask = new Mat();
             Cv2.InRange(roiLabels, Scalar.All(i), Scalar.All(i), mask);
+
+            // 噪声凑出来的"假线"在黑帽响应里很弱：真划痕整条都在阈值以上，平均响应明显高于阈值。
+            // 注意这里量的是「模糊后的原始黑帽」bh，不是线形滤波后的 bf——bf 是沿线取最小值，
+            // 天生比真实响应低一截，拿它判弱会把真线冤枉掉。bf 只负责定阈值和连出区域。
+            // 余量按比例算而不是加个固定值——阈值本来就在 3~5 这档，固定加 1.5 会让灵敏度调低时反而更难过
+            using (var bhRoi = new Mat(bh, new Rect(x, y, w, h)))
+            {
+                double mr = Cv2.Mean(bhRoi, mask).Val0;
+                double need = p.Mode <= 0 ? th * 1.25 : th + 1.5;
+                T($"  meanResp={mr:F2} need={need:F2}");
+                if (mr < need) { T("  drop: weak"); continue; }
+            }
 
             // 围成一圈的（面板凹槽、标签边框、零件外轮廓）不算划痕：它们里面包着东西
             Cv2.FindContours(mask, out var cs, out var hier, RetrievalModes.CComp, ContourApproximationModes.ApproxSimple);
@@ -114,13 +181,13 @@ public static class ScratchFinder
             {
                 if (hier[c].Parent >= 0 && Cv2.ContourArea(cs[c]) > 40) { hole = true; break; }
             }
-            if (hole) continue;
+            if (hole) { T("  drop: hole"); continue; }
 
             using var dt = new Mat();
             Cv2.DistanceTransform(mask, dt, DistanceTypes.L2, DistanceTransformMasks.Mask3);
             Cv2.MinMaxLoc(dt, out _, out double maxDt);
             double width = 2 * maxDt;
-            if (width < 1.5 || width > maxW) continue;
+            if (width < (p.Mode <= 0 ? 0.8 : 1.5) || width > maxW) { T($"  drop: width {width:F1} / max {maxW:F1}"); continue; }
 
             // 弯不弯：把这条线自己拟合一条直线，看最远的点偏离多少
             double bend = 0;
@@ -145,7 +212,7 @@ public static class ScratchFinder
                     bend = Math.Max(0, maxDev - width / 2) / Math.Max(1.0, len);
                 }
             }
-            if (p.MinBend > 0 && bend < p.MinBend) continue;
+            if (p.MinBend > 0 && bend < p.MinBend) { T($"  drop: bend {bend:F3} < {p.MinBend:F3}"); continue; }
 
             lines.Add(new ScratchLine(
                 (roi.X + x) * inv, (roi.Y + y) * inv, w * inv, h * inv,
@@ -165,20 +232,52 @@ public static class ScratchFinder
         else src.CopyTo(bgr);
 
         int thickness = Math.Max(2, (int)Math.Round(Math.Min(bgr.Width, bgr.Height) / 500.0));
+        int labeled = 0;
         foreach (var l in lines)
         {
             var r = new Rect((int)Math.Round(l.X), (int)Math.Round(l.Y),
                              Math.Max(2, (int)Math.Round(l.W)), Math.Max(2, (int)Math.Round(l.H)));
             Cv2.Rectangle(bgr, r, new Scalar(0, 0, 255), thickness);
-        }
-        if (lines.Count > 0)
-        {
-            var best = lines[0];
-            string txt = $"{lines.Count}";
-            Cv2.PutText(bgr, txt, new Point(Math.Max(0, best.X), Math.Max(20, best.Y - 8)),
-                        HersheyFonts.HersheyDuplex, 1.2, new Scalar(0, 0, 255), Math.Max(2, thickness - 1));
+
+            // 前 3 条标上「多长、多宽」（Hershey 字体只能写英文，所以用 L/W）
+            if (labeled < 3)
+            {
+                Cv2.PutText(bgr, $"L{l.Length:F0} W{l.Width:F1}",
+                    new Point(Math.Max(0, r.X), Math.Max(14, r.Y - 6)),
+                    HersheyFonts.HersheySimplex, 0.6, new Scalar(0, 0, 255), Math.Max(1, thickness - 1));
+                labeled++;
+            }
         }
         return bgr;
+    }
+
+    /// <summary>8 位单通道图的 q 分位（用直方图算，整图扫一遍就够）。</summary>
+    private static double Percentile8U(Mat m, double q)
+    {
+        using var h = new Mat();
+        Cv2.CalcHist(new[] { m }, new[] { 0 }, null, h, 1, new[] { 256 }, new[] { new Rangef(0, 256) });
+        double total = m.Rows * (double)m.Cols * Math.Max(1, m.Channels());
+        double target = total * Math.Clamp(q, 0, 1), acc = 0;
+        for (int i = 0; i < 256; i++)
+        {
+            acc += h.At<float>(i);
+            if (acc >= target) return i;
+        }
+        return 255;
+    }
+
+    /// <summary>一条穿过核中心、宽 1 像素、按角度摆的线形结构元（用来顺着方向接断线）。</summary>
+    private static Mat LineKernel(int len, double deg)
+    {
+        len = Math.Max(3, len | 1);
+        var k = new Mat(len, len, MatType.CV_8UC1, Scalar.All(0));
+        var c = new Point(len / 2, len / 2);
+        double r = len / 2.0 - 0.5;
+        double rad = deg * Math.PI / 180.0;
+        double dx = Math.Cos(rad) * r, dy = Math.Sin(rad) * r;
+        Cv2.Line(k, c, new Point((int)Math.Round(c.X + dx), (int)Math.Round(c.Y + dy)), Scalar.All(255), 1);
+        Cv2.Line(k, c, new Point((int)Math.Round(c.X - dx), (int)Math.Round(c.Y - dy)), Scalar.All(255), 1);
+        return k;
     }
 
     private static Mat ToGray(Mat src)
