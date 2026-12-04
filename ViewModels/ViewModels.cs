@@ -210,6 +210,16 @@ public class VisionFlowStep : ViewModelBase
 
 
 
+    /// <summary>这一步实际用的参数（结果列第三行，跑完自动写；不存盘，避免把运行结果写进流程文件）。</summary>
+
+    [System.Text.Json.Serialization.JsonIgnore]
+
+    public string ResultDetail { get => _resultDetail; set => SetField(ref _resultDetail, value); }
+
+    private string _resultDetail = "";
+
+
+
     public int Timeout { get => _timeout; set => SetField(ref _timeout, value); }
 
     private int _timeout = 3000;
@@ -1286,6 +1296,9 @@ public sealed class ToolItem
     public string Desc { get; init; } = "";
 
     public string Icon { get; init; } = "";
+
+    /// <summary>搜索用的关键词串：名字 + 说明 + 算子类型英文名，输 "ContourDefect"/"OCR" 也找得到。</summary>
+    public string Keywords { get; init; } = "";
 }
 
 public class VisionFlow : ViewModelBase
@@ -5453,15 +5466,123 @@ public class FlowViewModel : ViewModelBase
     /// <summary>「➕ 添加」按钮上的两级菜单：一级 = 分类，二级 = 算子，点算子直接加进步骤。</summary>
     public System.Collections.Generic.List<ToolGroup> ToolGroups { get; } = new();
 
+    /// <summary>添加菜单左侧实际显示的分类：搜索时只剩一个「搜索结果」，免得还得先去左栏翻分类。</summary>
+    public ObservableCollection<ToolGroup> ShownToolGroups { get; } = new();
+
+    /// <summary>添加菜单右侧实际显示的算子（搜索时是跨分类的命中结果）。</summary>
+    public ObservableCollection<ToolItem> ShownTools { get; } = new();
+
+    /// <summary>添加菜单顶上的搜索框：名字/说明/分类都能模糊匹配，清空就回到两级分类。</summary>
+    public string ToolSearch
+    {
+        get => _toolSearch;
+        set { if (SetField(ref _toolSearch, value)) ApplyToolSearch(); }
+    }
+
+    private string _toolSearch = "";
+
+    /// <summary>进搜索前停在哪个分类（清空搜索后回到这儿）。</summary>
+    private ToolGroup? _lastRealToolGroup;
+
     /// <summary>添加菜单开没开（加完一步不收起，点菜单外面才关）。</summary>
-    public bool IsAddMenuOpen { get => _isAddMenuOpen; set => SetField(ref _isAddMenuOpen, value); }
+    public bool IsAddMenuOpen
+    {
+        get => _isAddMenuOpen;
+        set
+        {
+            if (!SetField(ref _isAddMenuOpen, value)) return;
+            if (!value) ToolSearch = "";                        // 关掉就清干净，免得下次打开还挂着上次的过滤
+            else if (ShownToolGroups.Count == 0) ApplyToolSearch();
+        }
+    }
 
     private bool _isAddMenuOpen;
 
     /// <summary>添加菜单当前停在哪个分类上。</summary>
-    public ToolGroup? SelectedToolGroup { get => _selectedToolGroup; set => SetField(ref _selectedToolGroup, value); }
+    public ToolGroup? SelectedToolGroup
+    {
+        get => _selectedToolGroup;
+        set { if (SetField(ref _selectedToolGroup, value)) RefreshShownTools(); }
+    }
 
     private ToolGroup? _selectedToolGroup;
+
+    private void RefreshShownTools()
+    {
+        ShownTools.Clear();
+        if (_selectedToolGroup == null) return;
+        foreach (var t in _selectedToolGroup.Tools) ShownTools.Add(t);
+    }
+
+    /// <summary>按搜索词重建菜单左右两栏；搜索词为空就是原来的两级分类。</summary>
+    private void ApplyToolSearch()
+    {
+        var q = (_toolSearch ?? "").Trim();
+        if (q.Length == 0)
+        {
+            ShownToolGroups.Clear();
+            foreach (var g in ToolGroups) ShownToolGroups.Add(g);
+            // 清空搜索后回到进搜索前停的那个分类，别每次都跳回第一个
+            var want = _lastRealToolGroup != null && ShownToolGroups.Contains(_lastRealToolGroup)
+                ? _lastRealToolGroup
+                : (_selectedToolGroup != null && ShownToolGroups.Contains(_selectedToolGroup)
+                    ? _selectedToolGroup
+                    : ShownToolGroups.FirstOrDefault());
+            SelectedToolGroup = want;
+            return;
+        }
+
+        // 记住进搜索前停的真实分类
+        if (_selectedToolGroup != null && ToolGroups.Contains(_selectedToolGroup)) _lastRealToolGroup = _selectedToolGroup;
+
+        var hits = new List<(ToolItem item, int score)>();
+        foreach (var g in ToolGroups)
+        {
+            bool groupHit = g.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
+            foreach (var t in g.Tools)
+            {
+                int sc = ToolMatchScore(q, t, groupHit);
+                if (sc > 0) hits.Add((t, sc));
+            }
+        }
+
+        var ranked = hits.OrderByDescending(h => h.score)
+                         .ThenBy(h => h.item.Name, StringComparer.CurrentCulture)
+                         .Select(h => h.item)
+                         .ToList();
+
+        var grp = new ToolGroup { Name = $"搜索结果（{ranked.Count}）", Tools = ranked };
+        ShownToolGroups.Clear();
+        ShownToolGroups.Add(grp);
+        SelectedToolGroup = grp;
+    }
+
+    /// <summary>模糊匹配打分：同名 &gt; 前缀 &gt; 包含 &gt; 说明/分类命中 &gt; 按顺序跳字的子序列命中；0 = 不匹配。</summary>
+    private static int ToolMatchScore(string q, ToolItem t, bool groupHit)
+    {
+        if (string.Equals(t.Name, q, StringComparison.CurrentCultureIgnoreCase)) return 100;
+        if (t.Name.StartsWith(q, StringComparison.CurrentCultureIgnoreCase)) return 90;
+        if (t.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0) return 80;
+        // 说明、分类、算子类型英文名（如 ContourDefect / OcrRead）也能搜
+        if (!string.IsNullOrWhiteSpace(t.Keywords) && t.Keywords.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0) return 60;
+        if (groupHit) return 50;
+        if (SubsequenceHit(q, t.Name)) return 30;
+        if (!string.IsNullOrWhiteSpace(t.Keywords) && SubsequenceHit(q, t.Keywords)) return 20;
+        return 0;
+    }
+
+    /// <summary>q 的每个字按顺序都能在 s 里找到（允许中间跳字），用来做「cnxg」也能搜到「查内轮廓」这种。</summary>
+    private static bool SubsequenceHit(string q, string s)
+    {
+        if (string.IsNullOrWhiteSpace(q) || string.IsNullOrWhiteSpace(s)) return false;
+        int i = 0;
+        foreach (var ch in s)
+        {
+            if (i >= q.Length) break;
+            if (char.ToLowerInvariant(ch) == char.ToLowerInvariant(q[i])) i++;
+        }
+        return i >= q.Length;
+    }
 
     public ObservableCollection<string> ToolOptions { get; } = new();
 
@@ -5758,7 +5879,18 @@ public class FlowViewModel : ViewModelBase
             {
                 Name = title,
                 Tools = names
-                    .Select(n => new ToolItem { Name = n, Icon = ToolToIconType(n).Icon, Desc = ToolDesc(n) })
+                    .Select(n =>
+                    {
+                        var desc = ToolDesc(n);
+                        var type = OperatorCatalog.All.FirstOrDefault(o => o.Name == n)?.StepType ?? "";
+                        return new ToolItem
+                        {
+                            Name = n,
+                            Icon = ToolToIconType(n).Icon,
+                            Desc = desc,
+                            Keywords = $"{n} {desc} {type} {title}"
+                        };
+                    })
                     .ToList()
             });
         }
@@ -5773,6 +5905,8 @@ public class FlowViewModel : ViewModelBase
 
         if (!ToolOptions.Contains(SelectedTool))
             SelectedTool = ToolOptions.FirstOrDefault() ?? "";
+
+        ApplyToolSearch();   // 左栏/右栏显示用的集合跟着重建，搜索框有内容时按当前词重新过滤
     }
 
 
@@ -5999,6 +6133,9 @@ public class FlowViewModel : ViewModelBase
 
     /// <summary>两级菜单里点某个算子 = 直接把它加到当前流程末尾。</summary>
     public ICommand AddStepWithCmd { get; }
+
+    /// <summary>清空添加菜单的搜索框（点 ✕ 或按 Esc）。</summary>
+    public ICommand ClearToolSearchCmd { get; }
 
     /// <summary>列表里双击流程名进入改名。</summary>
     public ICommand BeginRenameFlowCmd { get; }
@@ -6358,6 +6495,10 @@ public class FlowViewModel : ViewModelBase
 
 
 
+        ClearToolSearchCmd = new RelayCommand(_ => ToolSearch = "");
+
+
+
         BeginRenameFlowCmd = new RelayCommand(p =>
 
         {
@@ -6610,9 +6751,11 @@ public class FlowViewModel : ViewModelBase
 
                 CurrentImagePath = path;
 
-                _selectedStep.ActualValue = $"{_sharedImage.Width}x{_sharedImage.Height}";
+                _selectedStep.ActualValue = $"{_sharedImage.Width}x{_sharedImage.Height}  {Path.GetFileName(path)}";
 
                 _selectedStep.StatusText = "采集成功";
+
+                _selectedStep.ParamSummary = $"文件 · {Helpers.AppPaths.ToStoredPath(path)}";
 
             }
 
@@ -7971,6 +8114,9 @@ public class FlowViewModel : ViewModelBase
 
                             step.ImageSource = mvPath;
 
+                            // 结果列写清楚这张图存在哪（bin 里的路径显示成相对路径，短且够用）
+                            step.ParamSummary = $"工业相机 · {Helpers.AppPaths.ToStoredPath(mvPath)}";
+
                             return mv;
 
                         }
@@ -8011,6 +8157,8 @@ public class FlowViewModel : ViewModelBase
 
                     step.ImageSource = tmp;
 
+                    step.ParamSummary = $"USB 摄像头 · {Helpers.AppPaths.ToStoredPath(tmp)}";
+
                     return frame.Clone();
 
                 }
@@ -8030,6 +8178,8 @@ public class FlowViewModel : ViewModelBase
                     Cv2.ImWrite(tmp, mat);
 
                     step.ImageSource = tmp;
+
+                    step.ParamSummary = $"迈德威视相机 · {Helpers.AppPaths.ToStoredPath(tmp)}";
 
                     return mat;
 
@@ -8061,7 +8211,9 @@ public class FlowViewModel : ViewModelBase
 
                     step.ImageSource = file;
 
-                    step.ParamSummary = $"{idx + 1}/{files.Count} {Path.GetFileName(file)}";
+                    // 结果列写全：第几张/共几张 + 完整路径，排查「读到哪张」不用去猜
+
+                    step.ParamSummary = $"{idx + 1}/{files.Count} 张 · {Helpers.AppPaths.ToStoredPath(file)}";
 
                     return Cv2.ImRead(file, ImreadModes.Color);
 
@@ -8069,7 +8221,17 @@ public class FlowViewModel : ViewModelBase
 
                 default: // 打开文件
 
-                    return string.IsNullOrWhiteSpace(step.ImageSource) || !File.Exists(step.ImageSource) ? null : Cv2.ImRead(step.ImageSource, ImreadModes.Color);
+                {
+
+                    var one = Helpers.AppPaths.ResolvePath(step.ImageSource);
+
+                    if (string.IsNullOrWhiteSpace(one) || !File.Exists(one)) return null;
+
+                    step.ParamSummary = $"文件 · {Helpers.AppPaths.ToStoredPath(one)}";
+
+                    return Cv2.ImRead(one, ImreadModes.Color);
+
+                }
 
             }
 
@@ -10092,13 +10254,33 @@ public class FlowViewModel : ViewModelBase
 
                 bool cdOk = cdSpots.Count <= cdAllow;
 
+                // 副行统一带上这次用的参数和标准图，排查「阈值调没调对」不用回头翻属性页
+
+                string cdGoldName = Path.GetFileName(Helpers.AppPaths.ResolvePath(step.TemplateFile));
+
+                string cdUsed = $"标准图 {cdGoldName} · 灰度差≥{cdParam.GrayThreshold:F0} · 容差 {cdParam.Tolerance:F0}px · 最小 {cdParam.MinArea:F0}px²"
+
+                    + (cdParam.RoiW > 2
+
+                        ? $" · ROI({cdParam.RoiX:F0},{cdParam.RoiY:F0},{cdParam.RoiW:F0}x{cdParam.RoiH:F0})"
+
+                        : " · 整图");
+
                 if (cdSpots.Count > 0)
 
                 {
 
                     var d0 = cdSpots[0];
 
-                    Done($"外轮廓异常 {cdSpots.Count} 处，第一处 {d0.Kind} {d0.Area:F0}px² @({d0.X + d0.W / 2:F0},{d0.Y + d0.H / 2:F0})", cdNote);
+                    // 主行把前几处都列出来（类型 + 面积 + 中心），一眼能对上图上圈的位置
+
+                    string cdList = string.Join("、", cdSpots.Take(3)
+
+                        .Select(s => $"{s.Kind} {s.Area:F0}px²@({s.X + s.W / 2:F0},{s.Y + s.H / 2:F0})"));
+
+                    string cdHead = $"外轮廓异常 {cdSpots.Count} 处{(cdSpots.Count > 3 ? "（列前 3 处）" : "")}：{cdList}";
+
+                    Done(cdHead, cdNote + " ｜ " + cdUsed);
 
                     GeoPut(step, new GeoResult
 
@@ -10122,7 +10304,7 @@ public class FlowViewModel : ViewModelBase
 
                 {
 
-                    Done("外轮廓正常", cdNote);
+                    Done("外轮廓正常：没查出缺失或凸出", cdNote + " ｜ " + cdUsed);
 
                     GeoPut(step, new GeoResult { Heat = cdHeat, Value = 0 });
 
@@ -11562,7 +11744,13 @@ public class FlowViewModel : ViewModelBase
 
                 bool ok = v >= step.AreaMin && v <= hi;
 
-                Done($"{v:F3} {(ok ? "在" : "不在")} {step.AreaMin}~{hi:F0} 之间", ok ? "合格" : "不合格");
+                // 结果写详细：哪个变量来的、值多少、判定区间都写出来
+
+                string jvSrc = string.IsNullOrWhiteSpace(step.CompareSource) ? "" : step.CompareSource + " ";
+
+                Done($"{jvSrc}= {v:F3}，{(ok ? "在" : "不在")} {step.AreaMin}~{hi:F0} 之间",
+
+                    ok ? $"合格（允许 {step.AreaMin}~{hi:F0}）" : $"不合格（允许 {step.AreaMin}~{hi:F0}）");
 
                 if (!ok) _curProductOk = false;
 
@@ -11769,7 +11957,13 @@ public class FlowViewModel : ViewModelBase
 
                 }
 
-                Done($"{main?.Value ?? 0:F2}", "已画到结果画面");
+                // 结果写详细：画的是哪个值、来自哪一步、用什么形状画的
+
+                string dvFrom = string.IsNullOrWhiteSpace(step.CompareSource) ? "" : $" · 来自 {step.CompareSource}";
+
+                Done($"{main?.Value ?? 0:F2}{dvFrom}", "已画到结果画面"
+
+                    + (string.IsNullOrWhiteSpace(step.MeasureType) ? "" : $"（{step.MeasureType}）"));
 
                 break;
 
@@ -12726,13 +12920,21 @@ public class FlowViewModel : ViewModelBase
 
                     {
 
-                        step.ActualValue = $"{_sharedImage.Width}x{_sharedImage.Height}";
+                        var shot = Helpers.AppPaths.ResolvePath(step.ImageSource);
+
+                        var shotName = string.IsNullOrWhiteSpace(shot) ? "" : Path.GetFileName(shot);
+
+                        // 主行：尺寸 + 文件名（一眼看出读的是哪张）；副行由 LoadCaptureImage 写成模式 + 完整路径
+
+                        step.ActualValue = string.IsNullOrWhiteSpace(shotName)
+
+                            ? $"{_sharedImage.Width}x{_sharedImage.Height}  {step.CaptureMode}"
+
+                            : $"{_sharedImage.Width}x{_sharedImage.Height}  {shotName}";
 
                         step.StatusText = "采集成功";
 
-                        if (!string.IsNullOrWhiteSpace(step.ImageSource))
-
-                            CurrentImagePath = step.ImageSource;
+                        if (!string.IsNullOrWhiteSpace(shot)) CurrentImagePath = shot;
 
                     }
 
@@ -12838,6 +13040,12 @@ public class FlowViewModel : ViewModelBase
                             var r0 = results[0];
 
                             step.ActualValue = $"({r0.CenterX:F1},{r0.CenterY:F1}) θ{r0.Angle:F1} score{r0.Score:F2}";
+
+                            // 副行写清楚模板是哪来的、多大、阈值多少、一共命中几个
+
+                            step.ParamSummary = $"{(usedTplFile ? "模板 " + Path.GetFileName(tplPath) : $"ROI 抠模板({roi.X},{roi.Y},{roi.Width}x{roi.Height})")}"
+
+                                + $" · {r0.TemplateWidth:F0}x{r0.TemplateHeight:F0} · 阈值 {step.ScoreThreshold:F2} · 命中 {results.Count} 个";
 
                             step.StatusText = "匹配成功";
                             GeoPut(step, new GeoResult
@@ -13549,9 +13757,109 @@ public class FlowViewModel : ViewModelBase
 
         }
 
+        // 结果列要详细：每一步跑完都补一行「这次实际用的参数」，全部算子统一从算子目录取，不用一个个手写
+
+        step.ResultDetail = DescribeRunDetail(step);
+
         sw.Stop();
 
         step.CostMs = sw.Elapsed.TotalMilliseconds;
+
+    }
+
+
+
+    /// <summary>把这一步实际用的参数拼成一行给结果列看（ROI 四个数合成一个、路径只留文件名、没填的通用默认值跳过）。</summary>
+
+    private static string DescribeRunDetail(VisionFlowStep step)
+
+    {
+
+        var def = OperatorCatalog.Find(step.StepType);
+
+        if (def == null || def.Params.Length == 0) return "";
+
+        var parts = new List<string>();
+
+        bool hasRoi = false;
+
+        foreach (var p in def.Params)
+
+        {
+
+            if (p.Path is "RoiX" or "RoiY" or "RoiW" or "RoiH") { hasRoi = true; continue; }
+
+            var text = ParamText(step, p);
+
+            if (string.IsNullOrWhiteSpace(text)) continue;
+
+            parts.Add(p.Label + " " + text);
+
+        }
+
+        // 视觉类算子都框了一块区域：框在哪、多大也写出来，排查时一眼对上
+
+        if (hasRoi || def.UsesRoi)
+
+            parts.Add(step.RoiW > 2 && step.RoiH > 2
+
+                ? $"框({step.RoiX:F0},{step.RoiY:F0},{step.RoiW:F0}x{step.RoiH:F0})"
+
+                : "框=整图");
+
+        string s = string.Join(" · ", parts);
+
+        return s.Length <= 240 ? s : s.Substring(0, 237) + "…";
+
+    }
+
+
+
+    /// <summary>把一个参数值转成结果列里显示的文字；没意义的值（空串、false、通用的 100）返回空。</summary>
+
+    private static string ParamText(VisionFlowStep step, OpParam p)
+
+    {
+
+        var pi = typeof(VisionFlowStep).GetProperty(p.Path);
+
+        if (pi == null) return "";
+
+        object? v;
+
+        try { v = pi.GetValue(step); } catch { return ""; }
+
+        switch (p.Kind)
+
+        {
+
+            case OpKind.Bool:
+
+                return v is bool b && b ? "是" : "";
+
+            case OpKind.Number:
+
+                double d;
+
+                try { d = Convert.ToDouble(v); } catch { return ""; }
+
+                if (double.IsNaN(d) || double.IsInfinity(d)) return "";
+
+                // Number1~4 的通用默认值是 100（等于没填），别当参数值显示出来占地方
+
+                if (p.Path is "Number1" or "Number2" or "Number3" or "Number4" && Math.Abs(d - 100) < 1e-9) return "";
+
+                return Math.Abs(d - Math.Round(d)) < 1e-9 ? Math.Round(d).ToString("F0") : d.ToString("0.###");
+
+            default:
+
+                var s = v?.ToString() ?? "";
+
+                if (p.IsPath) s = Path.GetFileName(s);
+
+                return s.Trim();
+
+        }
 
     }
 

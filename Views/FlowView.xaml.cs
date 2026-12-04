@@ -12,12 +12,18 @@ public partial class FlowView : UserControl
         DataContext = new ViewModels.FlowViewModel();
     }
 
-    /// <summary>「➕ 添加」点开两级菜单：默认停在第一个分类上。</summary>
+    /// <summary>「➕ 添加」点开两级菜单：默认停在第一个分类上，并把光标丢进搜索框，打开就能打字。</summary>
     private void AddToolBtn_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         if (DataContext is not ViewModels.FlowViewModel vm) return;
-        if (vm.SelectedToolGroup == null) vm.SelectedToolGroup = vm.ToolGroups.FirstOrDefault();
+        if (vm.SelectedToolGroup == null) vm.SelectedToolGroup = vm.ShownToolGroups.FirstOrDefault();
         vm.IsAddMenuOpen = true;
+        // Popup 里的控件要等它真正打开才吃得到焦点
+        Dispatcher.BeginInvoke(new System.Action(() =>
+        {
+            ToolSearchBox.Focus();
+            ToolSearchBox.SelectAll();
+        }), System.Windows.Threading.DispatcherPriority.Input);
     }
 
     /// <summary>双击流程名 → 就地改名。</summary>
