@@ -366,3 +366,4 @@ FodyWeavers.xsd
 
 # 聊天里贴图产生的临时目录，不要提交
 /.qoder-input-images/
+/Temp
