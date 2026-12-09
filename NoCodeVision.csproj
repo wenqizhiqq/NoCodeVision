@@ -56,14 +56,25 @@
     </Reference>
   </ItemGroup>
 
-  <!-- 装了 MVS Runtime 就把原生 DLL 一起带到输出目录；缺运行库时仍可编译、枚举时给提示 -->
-  <ItemGroup Condition="Exists('$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\MvCameraControl.dll')">
-    <Content Include="$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\*.dll">
+  <!-- MVS 原生 DLL：编译后从本机运行库同步进仓库的 Libs\MVS_Runtime\Win64_x64，
+       再随项目输出到 bin。这样 DLL 由项目生成、可随 Git 推送，换机器不用重复手工拷 -->
+  <ItemGroup>
+    <Content Include="Libs\MVS_Runtime\Win64_x64\*.dll">
       <Link>%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </Content>
   </ItemGroup>
+
+  <Target Name="SyncMvsRuntimeDlls" BeforeTargets="Build"
+          Condition="Exists('$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\MvCameraControl.dll')">
+    <MakeDir Directories="Libs\MVS_Runtime\Win64_x64" />
+    <ItemGroup>
+      <MvsRuntimeDll Include="$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(MvsRuntimeDll)" DestinationFolder="Libs\MVS_Runtime\Win64_x64" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(MvsRuntimeDll)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+  </Target>
 
   <!-- 示例样张留在工程根目录的 SampleImages，不复制进 bin；运行时按 AppPaths.SampleImagesDirectory 读取 -->
 
