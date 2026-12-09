@@ -3000,14 +3000,21 @@ public class CameraViewModel : ViewModelBase
         nameof(PacketSize), nameof(InterPacketDelay), nameof(SaveImage), nameof(ImageFormat), nameof(SaveImagePath),
     };
 
-    // ---- 相机来源（模拟 / 新版 MVS）----
-    public string[] CameraSources { get; } = { "模拟相机", "MVS相机" };
+    // ---- 相机来源：只保留 MVS；没有真实相机时自动给一台海康模拟相机 ----
+    public string[] CameraSources { get; } = { "MVS相机" };
 
-    private string _cameraSource = "模拟相机";
+    private string _cameraSource = "MVS相机";
     public string CameraSource
     {
         get => _cameraSource;
-        set { if (SetField(ref _cameraSource, value)) OnPropertyChanged(nameof(IsMvsSource)); }
+        set
+        {
+            if (SetField(ref _cameraSource, value))
+            {
+                OnPropertyChanged(nameof(IsMvsSource));
+                OnPropertyChanged(nameof(ActiveCameraKind));
+            }
+        }
     }
 
     public bool IsMvsSource => _cameraSource == "MVS相机";
@@ -3015,7 +3022,43 @@ public class CameraViewModel : ViewModelBase
     public System.Collections.ObjectModel.ObservableCollection<string> MvsPreviewDevices { get; } = new();
 
     private int _mvsPreviewIndex;
-    public int MvsPreviewIndex { get => _mvsPreviewIndex; set => SetField(ref _mvsPreviewIndex, value); }
+    public int MvsPreviewIndex
+    {
+        get => _mvsPreviewIndex;
+        set
+        {
+            if (SetField(ref _mvsPreviewIndex, value))
+            {
+                OnPropertyChanged(nameof(IsHikvisionSimulated));
+                OnPropertyChanged(nameof(ActiveCameraKind));
+            }
+        }
+    }
+
+    /// <summary>选中"海康模拟相机"时才显示海康 IP/端口/账号那一组。</summary>
+    public bool IsHikvisionSimulated
+        => MvsPreviewDevices.Count > 0
+           && string.Equals(MvsPreviewDevices[Math.Clamp(MvsPreviewIndex, 0, MvsPreviewDevices.Count - 1)],
+                            HikvisionSimulatedCamera.DisplayName, StringComparison.OrdinalIgnoreCase);
+
+    public string ActiveCameraKind => IsHikvisionSimulated ? "海康模拟相机" : "MVS相机";
+
+    public string HikIp { get => _hikIp; set { if (SetField(ref _hikIp, value)) OnPropertyChanged(nameof(HikRtspUrl)); } }
+    private string _hikIp = "192.168.1.64";
+
+    public int HikPort { get => _hikPort; set { if (SetField(ref _hikPort, value)) OnPropertyChanged(nameof(HikRtspUrl)); } }
+    private int _hikPort = 8000;
+
+    public string HikUser { get => _hikUser; set { if (SetField(ref _hikUser, value)) OnPropertyChanged(nameof(HikRtspUrl)); } }
+    private string _hikUser = "admin";
+
+    public string HikPassword { get => _hikPassword; set { if (SetField(ref _hikPassword, value)) OnPropertyChanged(nameof(HikRtspUrl)); } }
+    private string _hikPassword = "12345";
+
+    public int HikChannel { get => _hikChannel; set { if (SetField(ref _hikChannel, value)) OnPropertyChanged(nameof(HikRtspUrl)); } }
+    private int _hikChannel = 1;
+
+    public string HikRtspUrl => $"rtsp://{HikUser}:{HikPassword}@{HikIp}:554/Streaming/Channels/{Math.Clamp(HikChannel, 1, 64):00}";
 
     private string _mvsPreviewStatus = "点「刷新」枚举 MVS 相机";
     public string MvsPreviewStatus { get => _mvsPreviewStatus; set => SetField(ref _mvsPreviewStatus, value); }
@@ -3118,6 +3161,9 @@ public class CameraViewModel : ViewModelBase
         // 自动保存/恢复相机列表与连接状态（bin\Data\ui_state.json）
         UiState.AttachVm("Camera", this);
 
+        // 老配置里存过「模拟相机」，现在统一走 MVS 来源；没真机时自动给海康模拟相机
+        if (!CameraSources.Contains(CameraSource)) CameraSource = "MVS相机";
+
         SelectedCamera = Cameras.Count > 0 ? Cameras[0] : null;
 
     }
@@ -3203,8 +3249,17 @@ public class CameraViewModel : ViewModelBase
         MvsPreviewDevices.Clear();
         MvsCameraService.Instance.Refresh();
         foreach (var d in MvsCameraService.Instance.Devices) MvsPreviewDevices.Add(d.ToString());
+
+        if (MvsPreviewDevices.Count == 0)
+        {
+            MvsPreviewDevices.Add(HikvisionSimulatedCamera.DisplayName);
+            MvsPreviewStatus = "没找到 MVS 相机，已默认提供「海康模拟相机」；按海康接口填 IP/端口/账号即可预览";
+        }
+        else MvsPreviewStatus = MvsCameraService.Instance.Status;
+
         if (MvsPreviewIndex >= MvsPreviewDevices.Count) MvsPreviewIndex = Math.Max(0, MvsPreviewDevices.Count - 1);
-        MvsPreviewStatus = MvsCameraService.Instance.Status;
+        OnPropertyChanged(nameof(IsHikvisionSimulated));
+        OnPropertyChanged(nameof(ActiveCameraKind));
     }
 
     private static void SetNode(CameraConnectionNode node, int state, string detail)
@@ -3248,7 +3303,7 @@ public class CameraViewModel : ViewModelBase
 
         if (connected)
         {
-            string source = IsMvsSource ? "MVS 相机" : "模拟相机";
+            string source = ActiveCameraKind;
             StatusText = TriggerMode == "连续采集"
                 ? $"{source}实时采集中"
                 : $"{source}已连接（等待触发）";
@@ -3267,36 +3322,47 @@ public class CameraViewModel : ViewModelBase
         _statusTick++;
         if (IsMvsSource && !connected && _statusTick % 6 == 0)
         {
-            MvsCameraService.Instance.Refresh();
-            if (MvsPreviewDevices.Count != MvsCameraService.Instance.Devices.Count)
-            {
-                int keep = MvsPreviewIndex;
-                MvsPreviewDevices.Clear();
-                foreach (var d in MvsCameraService.Instance.Devices) MvsPreviewDevices.Add(d.ToString());
-                MvsPreviewIndex = Math.Clamp(keep, 0, Math.Max(0, MvsPreviewDevices.Count - 1));
-            }
-            MvsPreviewStatus = MvsCameraService.Instance.Status;
+            int keep = MvsPreviewIndex;
+            RefreshMvsPreview();
+            MvsPreviewIndex = Math.Clamp(keep, 0, Math.Max(0, MvsPreviewDevices.Count - 1));
         }
     }
 
     private void StartSelectedSource()
     {
         ResetConnectionNodes("连接中");
-        SetNode(EnumNode, 1, IsMvsSource ? "枚举设备" : "内置模拟相机");
+        SetNode(EnumNode, 1, "枚举设备");
 
-        if (IsMvsSource)
+        if (MvsPreviewDevices.Count == 0) RefreshMvsPreview();
+        if (MvsPreviewDevices.Count == 0)
         {
-            if (MvsPreviewDevices.Count == 0) RefreshMvsPreview();
-            if (MvsPreviewDevices.Count == 0)
-            {
-                SetNode(EnumNode, 3, "没找到设备");
-                StatusText = "连接失败";
-                MvsPreviewStatus = MvsCameraService.Instance.Status;
-                return;
-            }
+            SetNode(EnumNode, 3, "没找到设备");
+            StatusText = "连接失败";
+            MvsPreviewStatus = MvsCameraService.Instance.Status;
+            return;
+        }
 
-            SetNode(EnumNode, 2, $"找到 {MvsPreviewDevices.Count} 台");
-            SetNode(OpenNode, 1, "打开设备");
+        SetNode(EnumNode, 2, IsHikvisionSimulated ? "默认海康模拟相机" : $"找到 {MvsPreviewDevices.Count} 台");
+        SetNode(OpenNode, 1, "打开设备");
+
+        if (IsHikvisionSimulated)
+        {
+            var cam = new HikvisionSimulatedCamera
+            {
+                Ip = HikIp,
+                Port = HikPort,
+                User = HikUser,
+                Password = HikPassword,
+                Channel = HikChannel,
+            };
+            cam.ApplySettings(BuildCameraSettings());
+            MvsCameraService.Instance.Detach();
+            HardwareManager.Instance.UseRealCamera(cam);
+            AttachFrame(cam);
+            SetNode(OpenNode, 2, "海康模拟相机");
+        }
+        else
+        {
             var cam = new MvsCamera(MvsCameraService.Instance.Devices[Math.Clamp(MvsPreviewIndex, 0, MvsPreviewDevices.Count - 1)]);
             cam.ApplySettings(BuildCameraSettings());
             // 登记给流程共用，避免流程和相机页同时 Open 同一台相机
@@ -3304,20 +3370,6 @@ public class CameraViewModel : ViewModelBase
             HardwareManager.Instance.UseRealCamera(cam);
             AttachFrame(cam);
             SetNode(OpenNode, 2, cam.DeviceName);
-        }
-        else
-        {
-            SetNode(EnumNode, 2, "模拟相机");
-            SetNode(OpenNode, 1, "创建通道");
-            if (HardwareManager.Instance.Camera is MvsCamera)
-            {
-                var sim = new SimulatedCamera(SelectedCamera?.Name ?? "default");
-                sim.ApplySettings(BuildCameraSettings());
-                MvsCameraService.Instance.Detach();
-                HardwareManager.Instance.UseRealCamera(sim);
-                AttachFrame(sim);
-            }
-            SetNode(OpenNode, 2, SelectedCamera?.Name ?? "模拟相机");
         }
 
         SetNode(SettingsNode, 1, "写入参数");
@@ -3339,11 +3391,11 @@ public class CameraViewModel : ViewModelBase
         }
 
         IsConnected = true;
-        StatusText = IsMvsSource ? "MVS 相机连接中" : "模拟相机连接中";
+        StatusText = IsHikvisionSimulated ? "海康模拟相机采集中" : "MVS 相机连接中";
         SetNode(GrabNode, 2, "采集中");
         SetNode(PreviewNode, 1, "等待首帧");
         UpdateSelectedCameraStatus(true, $"{Width} × {Height}");
-        MvsPreviewStatus = $"已连接：{(IsMvsSource ? "MVS 相机" : SelectedCamera?.Name ?? "模拟相机")}";
+        MvsPreviewStatus = $"已连接：{ActiveCameraKind}";
     }
 
 }
@@ -6348,18 +6400,27 @@ public class FlowViewModel : ViewModelBase
             if (!names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
         }
 
-        if (CameraViewModel.Instance != null)
+        bool hasReal = MvsCameraService.Instance.Devices.Count > 0 || MindVisionService.Instance.Devices.Count > 0;
+
+        if (CameraViewModel.Instance != null && !hasReal)
             foreach (var c in CameraViewModel.Instance.Cameras) Add(c.Name);
         foreach (var d in MvsCameraService.Instance.Devices) Add(d.ToString());
         foreach (var d in MindVisionService.Instance.Devices) Add(d.ToString());
+        if (!hasReal) Add(HikvisionSimulatedCamera.DisplayName); // 没真机时才兜底
         Add(SelectedStep?.CameraName);
 
         StepCameraNames.Clear();
         foreach (var n in names) StepCameraNames.Add(n);
 
-        // 新步骤默认选第一个，避免下拉框看起来空白
-        if (SelectedStep != null && string.IsNullOrWhiteSpace(SelectedStep.CameraName) && StepCameraNames.Count > 0)
-            SelectedStep.CameraName = StepCameraNames[0];
+        if (SelectedStep != null)
+        {
+            // 从笔记本搬到设备：之前存的海康模拟相机自动换成第一台真机
+            if (hasReal && string.Equals(SelectedStep.CameraName, HikvisionSimulatedCamera.DisplayName, StringComparison.OrdinalIgnoreCase))
+                SelectedStep.CameraName = StepCameraNames.FirstOrDefault() ?? "";
+            // 新步骤默认选第一个，避免下拉框看起来空白
+            if (string.IsNullOrWhiteSpace(SelectedStep.CameraName) && StepCameraNames.Count > 0)
+                SelectedStep.CameraName = StepCameraNames[0];
+        }
     }
 
     /// <summary>把「相机名称」解析成 SDK 设备序号；兼容 "0: 名称" 的写法。</summary>
@@ -6383,6 +6444,46 @@ public class FlowViewModel : ViewModelBase
         imagePath = "";
         string name = step.CameraName?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(name)) return null;
+
+        if (string.Equals(name, HikvisionSimulatedCamera.DisplayName, StringComparison.OrdinalIgnoreCase))
+        {
+            // 真机一旦出现就改用真机，笔记本上的模拟相机只在没设备时兜底
+            string? real = MvsCameraService.Instance.Devices.FirstOrDefault()?.ToString()
+                           ?? MindVisionService.Instance.Devices.FirstOrDefault()?.ToString();
+            if (!string.IsNullOrWhiteSpace(real))
+            {
+                name = real;
+                step.CameraName = real;
+            }
+            else
+            {
+                var vm = CameraViewModel.Instance;
+                using var cam = new HikvisionSimulatedCamera
+                {
+                    Ip = vm?.HikIp ?? "192.168.1.64",
+                    Port = vm?.HikPort ?? 8000,
+                    User = vm?.HikUser ?? "admin",
+                    Password = vm?.HikPassword ?? "12345",
+                    Channel = vm?.HikChannel ?? 1,
+                };
+                cam.ApplySettings(new CameraSettings
+                {
+                    ExposureUs = step.Exposure * 1000.0,
+                    Gain = step.Gain,
+                    TriggerMode = step.TriggerMode,
+                    Width = step.ImageWidth,
+                    Height = step.ImageHeight,
+                    PixelFormat = step.PixelFormat,
+                    SaveImage = step.SaveImage != 0,
+                });
+                cam.SoftTrigger();
+                var bmp = cam.GrabOne();
+                if (bmp == null) { why = "海康模拟相机没出图（检查拍照时机和触发）"; return null; }
+                using var mat = BitmapSourceToMat(bmp);
+                imagePath = SaveFrameIfNeeded(step, mat, "ncv_named_hik");
+                return mat.Clone();
+            }
+        }
 
         int mvsIndex = ResolveDeviceIndex(name, MvsCameraService.Instance.Devices.Select(d => d.ToString()));
         if (mvsIndex >= 0)

@@ -14,7 +14,7 @@ namespace NoCodeVision.Hardware;
 /// 没有硬件时也能把相机页上的每个参数「看」出来——改曝光、增益、亮度、对比度、
 /// 白平衡、分辨率、镜像、ROI、像素格式、触发方式，预览都会跟着变。
 /// </summary>
-public sealed class SimulatedCamera : ICamera
+public class SimulatedCamera : ICamera
 {
     private Thread? _thread;
     private volatile bool _run;
@@ -34,6 +34,8 @@ public sealed class SimulatedCamera : ICamera
 
     public event Action<BitmapSource>? FrameReady;
     public event Action<string>? Log;
+
+    protected void EmitLog(string message) => Log?.Invoke(message);
 
     /// <summary>创建模拟相机。cameraId 用于多通道区分（不同颜色/相位）。</summary>
     public SimulatedCamera(string cameraId = "default")

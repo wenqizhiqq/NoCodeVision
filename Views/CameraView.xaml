@@ -152,6 +152,33 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- 没有真实相机时默认给的海康相机；参数按海康接口暴露 -->
+                    <Border Style="{StaticResource BlockCard}"
+                            Visibility="{Binding ActiveCameraKind, Converter={StaticResource KindVis}, ConverterParameter=海康模拟相机}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="海康相机（默认模拟）" />
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="没找到 MVS 真机时自动提供这一台；接口按海康 IP 相机填写" Margin="14,2,14,6" TextWrapping="Wrap" />
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="IP 地址" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="160" Text="{Binding HikIp, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="端口" Margin="12,0,6,0" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="90" Text="{Binding HikPort, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用户名" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="160" Text="{Binding HikUser, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="密码" Margin="12,0,6,0" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="120" Text="{Binding HikPassword, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="通道号" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="90" Text="{Binding HikChannel, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="RTSP" Margin="12,0,6,0" />
+                                <TextBox Style="{StaticResource AppleTextField}" IsReadOnly="True" Text="{Binding HikRtspUrl, Mode=OneWay}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- 连接节点图：跟随连接动作和定时器自动刷新 -->
                     <Border Style="{StaticResource BlockCard}">
                         <StackPanel>
