@@ -452,7 +452,8 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Button Style="{StaticResource AppleBtn}" Content="▶ 单步运行" Command="{Binding StepRunCmd}" VerticalAlignment="Center" />
                         <Button Style="{StaticResource AppleBtn}" Content="↻ 运行选择行" Command="{Binding RunSelectedCmd}" ToolTip="只重跑清单里选中的这一行（改完参数不用从头跑）" VerticalAlignment="Center" Margin="10,0,0,0" />
-                        <Button Style="{StaticResource AppleBtn}" Content="▶▶ 全部运行" Command="{Binding RunCmd}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                        <Button Style="{StaticResource AppleBtn}" Content="{Binding RunButtonText}" Command="{Binding RunCmd}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                ToolTip="从头跑一遍；运行中按钮会变成「⏳ 运行中…」" />
                         <Rectangle Width="1" Height="24" Fill="{StaticResource LineBrush}" Margin="12,0,12,0" VerticalAlignment="Center" />
                         <Button Style="{StaticResource AppleBtn}" Content="{Binding PauseResumeText}" Command="{Binding PauseResumeCmd}" VerticalAlignment="Center" />
                         <Button Style="{StaticResource AppleBtn}" Content="⏹ 停止" Command="{Binding StopCmd}" VerticalAlignment="Center" Margin="10,0,0,0" />

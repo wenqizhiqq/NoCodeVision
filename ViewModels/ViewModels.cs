@@ -6550,6 +6550,8 @@ public class FlowViewModel : ViewModelBase
 
 
 
+    public string RunButtonText => IsRunning ? "⏳ 运行中…" : "▶▶ 全部运行";
+
     public bool IsRunning
 
     {
@@ -6564,6 +6566,7 @@ public class FlowViewModel : ViewModelBase
 
             {
 
+                OnPropertyChanged(nameof(RunButtonText));
                 OnPropertyChanged(nameof(PauseResumeText));
 
                 OnPropertyChanged(nameof(RunStateText));
@@ -8650,6 +8653,7 @@ public class FlowViewModel : ViewModelBase
         _sharedImage = null;
 
         CurrentImagePath = "";
+        ResultImage = null;   // 清掉上一次的画结果图，避免新图被旧叠加遮住
 
         try
 
