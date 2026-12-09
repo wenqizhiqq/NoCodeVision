@@ -42,6 +42,7 @@ public sealed class MvsCamera : ICamera
     private int _convertSize;
     private byte[] _copy = Array.Empty<byte>();
     private MyCamera.cbExceptiondelegate? _exceptionCb;
+    private static bool _nativeRuntimeChecked;
 
     public MvsCamera(MvsDeviceInfo device) => Device = device;
 
@@ -87,6 +88,7 @@ public sealed class MvsCamera : ICamera
     {
         error = "";
         var list = new List<MvsDeviceInfo>();
+        EnsureNativeRuntime();
         try
         {
             var devList = new MyCamera.MV_CC_DEVICE_INFO_LIST();
@@ -135,7 +137,7 @@ public sealed class MvsCamera : ICamera
         }
         catch (Exception ex)
         {
-            error = "MVS 枚举异常：" + ex.Message;
+            error = FriendlyError("MVS 枚举异常：", ex);
         }
         return list;
     }
@@ -145,6 +147,7 @@ public sealed class MvsCamera : ICamera
     public bool Open()
     {
         if (IsOpened) return true;
+        EnsureNativeRuntime();
         try
         {
             _dev = new MyCamera();
@@ -171,7 +174,7 @@ public sealed class MvsCamera : ICamera
         }
         catch (Exception ex)
         {
-            Fail("打开异常：" + ex.Message);
+            Fail(FriendlyError("打开异常：", ex));
             return false;
         }
     }
@@ -530,6 +533,45 @@ public sealed class MvsCamera : ICamera
         wb.WritePixels(new System.Windows.Int32Rect(0, 0, mat.Width, mat.Height), bytes, stride, 0);
         wb.Freeze();
         return wb;
+    }
+
+    /// <summary>
+    /// MVS 原生 DLL 通常装在 Common Files 里，不在程序目录也不一定在 PATH 中。
+    /// 这里自动把 Win64_x64 下的原生 DLL 拷到 exe 同目录，装了运行库就不用手工搬。
+    /// </summary>
+    private static void EnsureNativeRuntime()
+    {
+        if (_nativeRuntimeChecked) return;
+        _nativeRuntimeChecked = true;
+        try
+        {
+            string appDir = AppDomain.CurrentDomain.BaseDirectory;
+            if (File.Exists(Path.Combine(appDir, "MvCameraControl.dll"))) return;
+
+            string runtime = Environment.GetEnvironmentVariable("MVS_RUNTIME")
+                             ?? @"C:\Program Files (x86)\Common Files\MVS\Runtime\Win64_x64";
+            if (!Directory.Exists(runtime)) return;
+
+            foreach (var dll in Directory.GetFiles(runtime, "*.dll"))
+            {
+                string dst = Path.Combine(appDir, Path.GetFileName(dll));
+                if (!File.Exists(dst)) File.Copy(dll, dst, false);
+            }
+        }
+        catch { }
+    }
+
+    private static string FriendlyError(string prefix, Exception ex)
+    {
+        string m = ex.Message;
+        if (m.Contains("MvCameraControl.dll", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("0x8007007E", StringComparison.OrdinalIgnoreCase))
+        {
+            return "缺 MVS 原生运行库（MvCameraControl.dll）。请安装迈德威视 MVS Runtime（64 位）；" +
+                   "装好后软件会自动从 C:\\Program Files (x86)\\Common Files\\MVS\\Runtime\\Win64_x64 复制原生 DLL，" +
+                   "也可以手工把该目录的 DLL 放到 NoCodeVision.exe 同目录后重启。";
+        }
+        return prefix + m;
     }
 
     private static string S(object? v)

@@ -56,6 +56,15 @@
     </Reference>
   </ItemGroup>
 
+  <!-- 装了 MVS Runtime 就把原生 DLL 一起带到输出目录；缺运行库时仍可编译、枚举时给提示 -->
+  <ItemGroup Condition="Exists('$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\MvCameraControl.dll')">
+    <Content Include="$(MSBuildProgramFiles32)\Common Files\MVS\Runtime\Win64_x64\*.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+  </ItemGroup>
+
   <!-- 示例样张：随编译复制到 bin\SampleImages，流程模板按相对路径读取 -->
   <ItemGroup>
     <Content Include="SampleImages\**\*.*">
