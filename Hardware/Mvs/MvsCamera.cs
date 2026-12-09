@@ -95,7 +95,7 @@ public sealed class MvsCamera : ICamera
             int ret = MyCamera.MV_CC_EnumDevices_NET(MyCamera.MV_GIGE_DEVICE | MyCamera.MV_USB_DEVICE, ref devList);
             if (ret != MyCamera.MV_OK)
             {
-                error = $"MVS 枚举失败 0x{ret:X8}（没装 MVS 运行库？）";
+                error = DescribeRet("MVS 枚举", ret);
                 return list;
             }
 
@@ -153,10 +153,10 @@ public sealed class MvsCamera : ICamera
             _dev = new MyCamera();
             _info = Device.Info;
             int ret = _dev.MV_CC_CreateDevice_NET(ref _info);
-            if (ret != MyCamera.MV_OK) { Fail($"创建设备失败 0x{ret:X8}"); return false; }
+            if (ret != MyCamera.MV_OK) { Fail(DescribeRet("创建设备", ret)); return false; }
 
             ret = _dev.MV_CC_OpenDevice_NET();
-            if (ret != MyCamera.MV_OK) { Fail($"打开设备失败 0x{ret:X8}"); return false; }
+            if (ret != MyCamera.MV_OK) { Fail(DescribeRet("打开设备", ret)); return false; }
 
             // 把相机页所有能映射的节点一次性写进去；不支持的节点会被安全忽略
             ApplyNodeSettings();
@@ -166,7 +166,7 @@ public sealed class MvsCamera : ICamera
             _dev.MV_CC_RegisterExceptionCallBack_NET(_exceptionCb, IntPtr.Zero);
 
             ret = _dev.MV_CC_StartGrabbing_NET();
-            if (ret != MyCamera.MV_OK) { Fail($"开始采集失败 0x{ret:X8}"); return false; }
+            if (ret != MyCamera.MV_OK) { Fail(DescribeRet("开始采集", ret)); return false; }
 
             _opened = true;
             Log?.Invoke($"[MVS] 已打开 {Device.Name}（{Device.Port}{(SoftTrigger ? "，软触发" : "，连续采集")}）");
@@ -559,6 +559,22 @@ public sealed class MvsCamera : ICamera
             }
         }
         catch { }
+    }
+
+    private static string DescribeRet(string action, int ret)
+    {
+        string code = $"0x{unchecked((uint)ret):X8}";
+        string hint = unchecked((uint)ret) switch
+        {
+            0x80000004 => "参数不对，检查曝光/触发/像素格式设置",
+            0x8000000B => "缺原生运行库 MvCameraControl.dll，先安装 MVS Runtime",
+            0x80000203 => "相机被占用或无访问权限：关掉 MVS 客户端/其它程序对这台相机的占用，流程和相机页会用同一台共享相机",
+            0x80000204 => "设备忙或网络断开：稍后再试并检查网线",
+            0x80000206 => "网络错误：检查 IP、网线和防火墙",
+            0x80000211 => "设备已断开：重新插拔或重启相机",
+            _ => "",
+        };
+        return string.IsNullOrEmpty(hint) ? $"{action}失败 {code}" : $"{action}失败 {code}：{hint}";
     }
 
     private static string FriendlyError(string prefix, Exception ex)

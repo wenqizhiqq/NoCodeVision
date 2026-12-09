@@ -62,13 +62,16 @@ public sealed class MvsCameraService
             var dev = Devices.FirstOrDefault(d => d.Index == index) ?? Devices[0];
             var key = $"{dev.Index}|{settings.ExposureUs:F0}|{settings.Gain:F0}|{settings.FrameRate:F0}|{settings.TriggerMode}|{settings.TriggerSource}|{settings.TriggerEdge}|{settings.AcquisitionMode}|{settings.Width}|{settings.Height}|{settings.PixelFormat}|{settings.Binning}|{settings.FlipH}|{settings.FlipV}|{settings.RoiX}|{settings.RoiY}|{settings.RoiW}|{settings.RoiH}|{settings.PacketSize}|{settings.InterPacketDelay}";
 
-            if (_cam == null || _key != key)
+            // 相机页可能已经打开了同一台相机：直接复用，不能再 Open 第二份，否则 SDK 报 0x80000203
+            bool reusable = _cam != null && _cam.Device.Index == dev.Index;
+            if (!reusable)
             {
                 CloseCore();
                 var cam = new MvsCamera(dev);
                 cam.ApplySettings(settings);
                 cam.Log += s => LastError = s;
-                if (!cam.Open())
+                cam.Start();
+                if (!cam.IsConnected)
                 {
                     message = string.IsNullOrWhiteSpace(LastError) ? "打开 MVS 相机失败" : LastError;
                     cam.Dispose();
@@ -77,7 +80,20 @@ public sealed class MvsCameraService
                 _cam = cam;
                 _key = key;
             }
-            else _cam.ApplySettings(settings);
+            else
+            {
+                _cam!.ApplySettings(settings);
+                _key = key;
+                if (!_cam.IsConnected)
+                {
+                    _cam.Start();
+                    if (!_cam.IsConnected)
+                    {
+                        message = string.IsNullOrWhiteSpace(LastError) ? "MVS 相机已断开，重连失败" : LastError;
+                        return null;
+                    }
+                }
+            }
 
             if (!settings.Continuous && !_cam.SoftTriggerOnce())
             {
@@ -95,6 +111,28 @@ public sealed class MvsCameraService
 
             message = $"{_cam.DeviceName} {mat.Width}×{mat.Height}";
             return mat;
+        }
+    }
+
+    /// <summary>相机页打开相机后登记进来，流程抓图直接复用这一台。</summary>
+    public void Attach(MvsCamera cam)
+    {
+        lock (_gate)
+        {
+            CloseCore();
+            _cam = cam;
+            _key = "";
+            cam.Log += s => LastError = s;
+        }
+    }
+
+    /// <summary>相机页切到别的来源时，只解除登记，不重复 Dispose（由 HardwareManager 负责）。</summary>
+    public void Detach()
+    {
+        lock (_gate)
+        {
+            _cam = null;
+            _key = "";
         }
     }
 

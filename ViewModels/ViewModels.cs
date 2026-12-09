@@ -2938,7 +2938,44 @@ public class CameraViewModel : ViewModelBase
 
     private System.Windows.Media.Imaging.BitmapSource? _liveImage;
 
-    public System.Windows.Media.Imaging.BitmapSource? CameraLiveImage { get => _liveImage; set => SetField(ref _liveImage, value); }
+    public System.Windows.Media.Imaging.BitmapSource? CameraLiveImage
+    {
+        get => _liveImage;
+        set
+        {
+            if (SetField(ref _liveImage, value)) OnPropertyChanged(nameof(PreviewSource));
+        }
+    }
+
+    /// <summary>右侧画面在「相机实时图」和「流程画好的结果图」之间切换。</summary>
+    public bool ShowFlowResult
+    {
+        get => _showFlowResult;
+        set
+        {
+            if (SetField(ref _showFlowResult, value))
+            {
+                OnPropertyChanged(nameof(PreviewSource));
+                OnPropertyChanged(nameof(PreviewModeButtonText));
+            }
+        }
+    }
+    private bool _showFlowResult;
+
+    public string PreviewModeButtonText => ShowFlowResult ? "▣ 看实时画面" : "▣ 看流程结果";
+
+    public System.Windows.Media.ImageSource? PreviewSource
+    {
+        get
+        {
+            if (ShowFlowResult)
+            {
+                var flow = FlowViewModel.Instance;
+                if (flow?.ResultPreview != null) return flow.ResultPreview;
+            }
+            return CameraLiveImage;
+        }
+    }
 
 
 
@@ -2949,6 +2986,7 @@ public class CameraViewModel : ViewModelBase
     public ICommand StopCmd { get; }
 
     public ICommand SnapshotCmd { get; }
+    public ICommand TogglePreviewModeCmd { get; }
 
     /// <summary>这些属性一变就把整页参数推给相机，避免"填了但没生效"。</summary>
     private static readonly HashSet<string> CameraParamProps = new(StringComparer.Ordinal)
@@ -3007,6 +3045,13 @@ public class CameraViewModel : ViewModelBase
         _statusTimer.Tick += (_, _) => RefreshConnectionStatus();
         _statusTimer.Start();
 
+        if (FlowViewModel.Instance != null)
+            FlowViewModel.Instance.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(FlowViewModel.ResultPreview) or nameof(FlowViewModel.HasResultImage))
+                    OnPropertyChanged(nameof(PreviewSource));
+            };
+
         SelectedCamera = Cameras[0];
 
         AttachFrame(HardwareManager.Instance.Camera);
@@ -3057,6 +3102,13 @@ public class CameraViewModel : ViewModelBase
         }, _ => IsConnected);
 
         SnapshotCmd = new RelayCommand(_ => TakeSnapshot(), _ => IsConnected);
+        TogglePreviewModeCmd = new RelayCommand(_ =>
+        {
+            ShowFlowResult = !ShowFlowResult;
+            MvsPreviewStatus = ShowFlowResult
+                ? "正在显示流程「显示结果」画好的图；点同一按钮切回相机实时画面"
+                : "正在显示相机实时画面";
+        });
 
         PropertyChanged += (_, e) =>
         {
@@ -3247,6 +3299,8 @@ public class CameraViewModel : ViewModelBase
             SetNode(OpenNode, 1, "打开设备");
             var cam = new MvsCamera(MvsCameraService.Instance.Devices[Math.Clamp(MvsPreviewIndex, 0, MvsPreviewDevices.Count - 1)]);
             cam.ApplySettings(BuildCameraSettings());
+            // 登记给流程共用，避免流程和相机页同时 Open 同一台相机
+            MvsCameraService.Instance.Attach(cam);
             HardwareManager.Instance.UseRealCamera(cam);
             AttachFrame(cam);
             SetNode(OpenNode, 2, cam.DeviceName);
@@ -3259,6 +3313,7 @@ public class CameraViewModel : ViewModelBase
             {
                 var sim = new SimulatedCamera(SelectedCamera?.Name ?? "default");
                 sim.ApplySettings(BuildCameraSettings());
+                MvsCameraService.Instance.Detach();
                 HardwareManager.Instance.UseRealCamera(sim);
                 AttachFrame(sim);
             }

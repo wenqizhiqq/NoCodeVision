@@ -616,18 +616,23 @@
                 <TextBlock Style="{StaticResource iOSTitle}" Text="实时画面" />
                 <Border Style="{StaticResource PreviewCard}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="相机画面（滚轮缩放 · 按住中键或右键拖动画面 · 双击回到原始大小）" />
+                        <DockPanel Margin="0,0,0,4">
+                            <Button Style="{StaticResource AppleBtnSecondary}" Content="{Binding PreviewModeButtonText}"
+                                    Command="{Binding TogglePreviewModeCmd}" DockPanel.Dock="Right"
+                                    ToolTip="在相机实时画面和流程「显示结果」画好的图之间切换" />
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="画面（滚轮缩放 · 右键拖动 · 双击还原）" />
+                        </DockPanel>
                         <Border Margin="14,6,14,14" Background="{StaticResource PreviewBgBrush}" CornerRadius="10"
                                 HorizontalAlignment="Stretch" MinWidth="520" Height="640">
                             <Grid>
-                                <ctrl:ZoomPanImage Source="{Binding CameraLiveImage}" />
+                                <ctrl:ZoomPanImage Source="{Binding PreviewSource}" />
                                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="#1C1C22"
                                         CornerRadius="8" Padding="14,8">
                                     <Border.Style>
                                         <Style TargetType="Border">
                                             <Setter Property="Visibility" Value="Visible" />
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding CameraLiveImage}" Value="{x:Null}">
+                                                <DataTrigger Binding="{Binding PreviewSource}" Value="{x:Null}">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </DataTrigger>
                                             </Style.Triggers>
