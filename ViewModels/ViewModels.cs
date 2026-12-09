@@ -6390,8 +6390,7 @@ public class FlowViewModel : ViewModelBase
             var mat = MvsCameraService.Instance.Grab(mvsIndex, step.CameraExposureUs, step.CameraGain,
                 step.CameraFrameRate, step.CameraSoftTrigger, step.Timeout, out var mvsWhy);
             if (mat == null) { why = mvsWhy; return null; }
-            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-            Cv2.ImWrite(imagePath, mat);
+            imagePath = SaveFrameIfNeeded(step, mat, "ncv_named_mvs");
             return mat;
         }
 
@@ -6401,8 +6400,7 @@ public class FlowViewModel : ViewModelBase
             var mat = MindVisionService.Instance.Grab(mvIndex, step.CameraLineScan,
                 step.CameraLineRate, step.CameraSpliceLines, out var mvWhy);
             if (mat == null) { why = mvWhy; return null; }
-            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_mv_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-            Cv2.ImWrite(imagePath, mat);
+            imagePath = SaveFrameIfNeeded(step, mat, "ncv_named_mv");
             return mat;
         }
 
@@ -6424,14 +6422,9 @@ public class FlowViewModel : ViewModelBase
             cam.SoftTrigger();
             var bmp = cam.GrabOne();
             if (bmp == null) { why = $"{name} 没出图（检查拍照时机和触发）"; return null; }
-            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_sim_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-            using (var stream = File.Create(imagePath))
-            {
-                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-                encoder.Save(stream);
-            }
-            return Cv2.ImRead(imagePath, ImreadModes.Color);
+            using var mat = BitmapSourceToMat(bmp);
+            imagePath = SaveFrameIfNeeded(step, mat, "ncv_named_sim");
+            return mat.Clone();
         }
 
         why = $"找不到相机「{name}」，点流程参数里的「🔄 刷新」重新枚举";
@@ -6453,15 +6446,8 @@ public class FlowViewModel : ViewModelBase
         }
         using (mat)
         {
-            var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-            Cv2.ImWrite(tmp, mat);
-            step.ImageSource = tmp;
-            step.StatusText = "已采集";
-            step.ActualValue = $"MVS 相机图 {mat.Width}×{mat.Height}";
-            CurrentImagePath = tmp;
-            LoadCurrentImageSource();
-            _sharedImage?.Dispose();
-            _sharedImage = Cv2.ImRead(tmp, ImreadModes.Color);
+            var tmp = SaveFrameIfNeeded(step, mat, "ncv_mvs");
+            ApplyCapturedFrame(step, mat, tmp, "MVS 相机");
         }
         MvsStatus = why;
     }
@@ -6481,15 +6467,8 @@ public class FlowViewModel : ViewModelBase
         }
         using (mat)
         {
-            var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mv_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-            Cv2.ImWrite(tmp, mat);
-            step.ImageSource = tmp;
-            step.StatusText = "已采集";
-            step.ActualValue = $"相机图 {mat.Width}×{mat.Height}";
-            CurrentImagePath = tmp;
-            LoadCurrentImageSource();
-            _sharedImage?.Dispose();
-            _sharedImage = Cv2.ImRead(tmp, ImreadModes.Color);
+            var tmp = SaveFrameIfNeeded(step, mat, "ncv_mv");
+            ApplyCapturedFrame(step, mat, tmp, "迈德威视相机");
         }
         MindVisionStatus = why;
     }
@@ -7351,39 +7330,33 @@ public class FlowViewModel : ViewModelBase
 
             }
 
-            else if (_selectedStep.CaptureMode == "迈德威视相机")
+            else
             {
-                GrabMindVisionFrame();
-                return;
-            }
-            else // 采集相机
-
-            {
-
+                // 所有相机模式都走统一抓图入口：尊重「相机名称」和「保存原图」勾选
                 try
-
                 {
+                    var frame = LoadCaptureImage(_selectedStep);
+                    if (frame == null || frame.Empty())
+                    {
+                        _selectedStep.StatusText = "采集失败";
+                        _selectedStep.ActualValue = string.IsNullOrWhiteSpace(_selectedStep.ActualValue)
+                            ? "没抓到图（检查相机名称和触发）"
+                            : _selectedStep.ActualValue;
+                        return;
+                    }
 
-                    using var cap = new VideoCapture(0);
-
-                    if (!cap.IsOpened()) { _selectedStep.StatusText = "无相机"; _selectedStep.ActualValue = "无相机"; return; }
-
-                    using var frame = new Mat();
-
-                    cap.Read(frame);
-
-                    if (frame.Empty()) { _selectedStep.StatusText = "采集失败"; _selectedStep.ActualValue = "采集失败"; return; }
-
-                    var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_cam_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-
-                    Cv2.ImWrite(tmp, frame);
-
-                    path = tmp;
-
+                    string label = string.IsNullOrWhiteSpace(_selectedStep.CameraName)
+                        ? _selectedStep.CaptureMode
+                        : _selectedStep.CameraName;
+                    ApplyCapturedFrame(_selectedStep, frame, _selectedStep.ImageSource, label);
+                    return;
                 }
-
-                catch (Exception ex) { _selectedStep.StatusText = "采集失败"; _selectedStep.ActualValue = $"错误:{ex.Message}"; return; }
-
+                catch (Exception ex)
+                {
+                    _selectedStep.StatusText = "采集失败";
+                    _selectedStep.ActualValue = $"错误:{ex.Message}";
+                    return;
+                }
             }
 
             if (string.IsNullOrWhiteSpace(path)) return;
@@ -8855,14 +8828,13 @@ public class FlowViewModel : ViewModelBase
 
                         {
 
-                            var mvPath = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mv_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-
-                            Cv2.ImWrite(mvPath, mv);
+                            var mvPath = SaveFrameIfNeeded(step, mv, "ncv_mv");
 
                             step.ImageSource = mvPath;
 
-                            // 结果列写清楚这张图存在哪（bin 里的路径显示成相对路径，短且够用）
-                            step.ParamSummary = $"工业相机 · {Helpers.AppPaths.ToStoredPath(mvPath)}";
+                            step.ParamSummary = string.IsNullOrWhiteSpace(mvPath)
+                                ? "工业相机 · 内存帧（未勾保存原图）"
+                                : $"工业相机 · {Helpers.AppPaths.ToStoredPath(mvPath)}";
 
                             return mv;
 
@@ -8877,10 +8849,11 @@ public class FlowViewModel : ViewModelBase
                     {
                         if (mvs != null)
                         {
-                            var mvsPath = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-                            Cv2.ImWrite(mvsPath, mvs);
+                            var mvsPath = SaveFrameIfNeeded(step, mvs, "ncv_mvs");
                             step.ImageSource = mvsPath;
-                            step.ParamSummary = $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
+                            step.ParamSummary = string.IsNullOrWhiteSpace(mvsPath)
+                                ? "MVS 相机 · 内存帧（未勾保存原图）"
+                                : $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
                             return mvs.Clone();
                         }
                         if (!string.IsNullOrWhiteSpace(mvsWhy)) step.ActualValue = mvsWhy;
@@ -8912,13 +8885,13 @@ public class FlowViewModel : ViewModelBase
 
                     if (frame.Empty()) return null;
 
-                    var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_cam_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-
-                    Cv2.ImWrite(tmp, frame);
+                    var tmp = SaveFrameIfNeeded(step, frame, "ncv_cam");
 
                     step.ImageSource = tmp;
 
-                    step.ParamSummary = $"USB 摄像头 · {Helpers.AppPaths.ToStoredPath(tmp)}";
+                    step.ParamSummary = string.IsNullOrWhiteSpace(tmp)
+                        ? "USB 摄像头 · 内存帧（未勾保存原图）"
+                        : $"USB 摄像头 · {Helpers.AppPaths.ToStoredPath(tmp)}";
 
                     return frame.Clone();
 
@@ -8939,10 +8912,11 @@ public class FlowViewModel : ViewModelBase
                         step.CameraGain, step.CameraFrameRate, step.CameraSoftTrigger, 1200, out var mvsWhy);
                     if (mat == null) { step.ActualValue = mvsWhy; return null; }
 
-                    var mvsPath = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-                    Cv2.ImWrite(mvsPath, mat);
+                    var mvsPath = SaveFrameIfNeeded(step, mat, "ncv_mvs");
                     step.ImageSource = mvsPath;
-                    step.ParamSummary = $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
+                    step.ParamSummary = string.IsNullOrWhiteSpace(mvsPath)
+                        ? "MVS 相机 · 内存帧（未勾保存原图）"
+                        : $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
                     return mat;
                 }
 
@@ -8964,13 +8938,13 @@ public class FlowViewModel : ViewModelBase
 
                     if (mat == null) { step.ActualValue = why; return null; }
 
-                    var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mv_{DateTime.Now:yyyyMMddHHmmssfff}.png");
-
-                    Cv2.ImWrite(tmp, mat);
+                    var tmp = SaveFrameIfNeeded(step, mat, "ncv_mv");
 
                     step.ImageSource = tmp;
 
-                    step.ParamSummary = $"迈德威视相机 · {Helpers.AppPaths.ToStoredPath(tmp)}";
+                    step.ParamSummary = string.IsNullOrWhiteSpace(tmp)
+                        ? "迈德威视相机 · 内存帧（未勾保存原图）"
+                        : $"迈德威视相机 · {Helpers.AppPaths.ToStoredPath(tmp)}";
 
                     return mat;
 
@@ -9063,6 +9037,56 @@ public class FlowViewModel : ViewModelBase
             return wb;
         }
         catch { return null; }
+    }
+
+    /// <summary>BitmapSource → BGR Mat（内存转换，不落盘）。</summary>
+    private static Mat BitmapSourceToMat(System.Windows.Media.Imaging.BitmapSource frame)
+    {
+        var wb = frame as System.Windows.Media.Imaging.WriteableBitmap
+                 ?? new System.Windows.Media.Imaging.WriteableBitmap(frame);
+        int w = wb.PixelWidth, h = wb.PixelHeight, stride = w * 4;
+        var pixels = new byte[h * stride];
+        wb.CopyPixels(new System.Windows.Int32Rect(0, 0, w, h), pixels, stride, 0);
+
+        using var bgra = new Mat(h, w, MatType.CV_8UC4);
+        Marshal.Copy(pixels, 0, bgra.Data, pixels.Length);
+        var bgr = new Mat();
+        Cv2.CvtColor(bgra, bgr, ColorConversionCodes.BGRA2BGR);
+        return bgr;
+    }
+
+    /// <summary>只有勾了「保存原图」才写文件；否则返回空路径，全部留在内存里。</summary>
+    private static string SaveFrameIfNeeded(VisionFlowStep step, Mat frame, string prefix)
+    {
+        if (step.SaveImage == 0 || frame == null || frame.Empty()) return "";
+        try
+        {
+            var dir = Helpers.AppPaths.CapturedImagesDirectory;
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"{prefix}_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+            Cv2.ImWrite(path, frame);
+            return File.Exists(path) ? path : "";
+        }
+        catch { return ""; }
+    }
+
+    /// <summary>抓图结果统一回填：不存盘时直接把 Mat 转成界面图，不再读盘。</summary>
+    private void ApplyCapturedFrame(VisionFlowStep step, Mat frame, string savedPath, string label)
+    {
+        _sharedImage?.Dispose();
+        _sharedImage = frame.Clone();
+        CurrentImagePath = savedPath ?? "";
+        if (string.IsNullOrWhiteSpace(savedPath)) CurrentImageSource = MatToBitmapSource(_sharedImage);
+
+        step.ImageSource = savedPath ?? "";
+        step.ActualValue = string.IsNullOrWhiteSpace(savedPath)
+            ? $"{frame.Width}x{frame.Height}  {label}"
+            : $"{frame.Width}x{frame.Height}  {Path.GetFileName(savedPath)}";
+        step.StatusText = "采集成功";
+        step.ParamSummary = string.IsNullOrWhiteSpace(savedPath)
+            ? $"{label} · 内存帧（未勾保存原图）"
+            : $"{label} · {Helpers.AppPaths.ToStoredPath(savedPath)}";
+        ResultImage = null;
     }
 
     private void LoadCurrentImageSource()
@@ -13700,40 +13724,18 @@ public class FlowViewModel : ViewModelBase
 
                 {
 
-                    _sharedImage = LoadCaptureImage(step);
+                    var frame = LoadCaptureImage(step);
 
-                    if (_sharedImage == null || _sharedImage.Empty())
-
+                    if (frame == null || frame.Empty())
                     {
-
-                        _sharedImage = null;
-
-                        step.ActualValue = "采集失败";
-
+                        step.ActualValue = string.IsNullOrWhiteSpace(step.ActualValue) ? "采集失败" : step.ActualValue;
                         step.StatusText = "采集失败";
-
                     }
-
                     else
-
                     {
-
-                        var shot = Helpers.AppPaths.ResolvePath(step.ImageSource);
-
-                        var shotName = string.IsNullOrWhiteSpace(shot) ? "" : Path.GetFileName(shot);
-
-                        // 主行：尺寸 + 文件名（一眼看出读的是哪张）；副行由 LoadCaptureImage 写成模式 + 完整路径
-
-                        step.ActualValue = string.IsNullOrWhiteSpace(shotName)
-
-                            ? $"{_sharedImage.Width}x{_sharedImage.Height}  {step.CaptureMode}"
-
-                            : $"{_sharedImage.Width}x{_sharedImage.Height}  {shotName}";
-
-                        step.StatusText = "采集成功";
-
-                        if (!string.IsNullOrWhiteSpace(shot)) CurrentImagePath = shot;
-
+                        string label = string.IsNullOrWhiteSpace(step.CameraName) ? step.CaptureMode : step.CameraName;
+                        var saved = Helpers.AppPaths.ResolvePath(step.ImageSource);
+                        ApplyCapturedFrame(step, frame, string.IsNullOrWhiteSpace(saved) ? "" : saved, label);
                     }
 
                     break;

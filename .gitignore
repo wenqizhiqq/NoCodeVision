@@ -367,3 +367,4 @@ FodyWeavers.xsd
 # 聊天里贴图产生的临时目录，不要提交
 /.qoder-input-images/
 /Temp
+/Projects/视觉定位检测（相机 + MQTT 上报）-19.ncv
