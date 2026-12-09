@@ -851,15 +851,18 @@
                                 </Button.Style>
                             </Button>
                         </DockPanel>
-                        <Rectangle Style="{StaticResource AppleDivider}" />
-                        <DockPanel Style="{StaticResource AppleRow}">
-                        <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
-                            <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
-                        </Border>
-                            <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="图片从哪来" />
-                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="点右边按钮选图片，也可以自己打路径" Text="{Binding SelectedStep.ImageSource, Converter={StaticResource BinPath}, FallbackValue=''}" />
-                        </DockPanel>
-                        <Rectangle Style="{StaticResource AppleDivider}" />
+                        <!-- 选相机时不需要图片路径；这条只在本地图片/文件夹模式下出现 -->
+                        <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter='打开文件夹,打开文件'}">
+                            <Rectangle Style="{StaticResource AppleDivider}" />
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
+                                    <TextBlock Style="{StaticResource OpBadgeText}" Text="2" />
+                                </Border>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="图片从哪来" />
+                                <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="点右边按钮选图片，也可以自己打路径" Text="{Binding SelectedStep.ImageSource, Converter={StaticResource BinPath}, FallbackValue=''}" />
+                            </DockPanel>
+                            <Rectangle Style="{StaticResource AppleDivider}" />
+                        </StackPanel>
                         <!-- 「打开文件夹」时把文件夹亮出来：不然只看到一个空图像源，不知道图从哪来 -->
                         <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter=打开文件夹}">
                             <DockPanel Style="{StaticResource AppleRow}">
@@ -885,9 +888,8 @@
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="相机名称"
                                            ToolTip="选一个相机；名字不对时点右边刷新重新枚举" />
                                 <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="220"
-                                          IsEditable="True"
                                           ItemsSource="{Binding StepCameraNames}"
-                                          Text="{Binding SelectedStep.CameraName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                          SelectedItem="{Binding SelectedStep.CameraName, Mode=TwoWay}" />
                                 <Button Style="{StaticResource AppleBtnSecondary}" Content="🔄 刷新" Width="72" Margin="8,0,0,0"
                                         Command="{Binding RefreshStepCamerasCmd}" ToolTip="重新枚举 MVS / 迈德威视相机" />
                             </DockPanel>

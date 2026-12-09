@@ -5159,6 +5159,7 @@ public class FlowViewModel : ViewModelBase
 
                     _subscribedStep = _selectedStep;
 
+                    RefreshStepCameraNames();
                     LoadTemplatePreview(value);
 
                     if (_selectedStep.StepType == "Defect")
@@ -6300,6 +6301,10 @@ public class FlowViewModel : ViewModelBase
 
         StepCameraNames.Clear();
         foreach (var n in names) StepCameraNames.Add(n);
+
+        // 新步骤默认选第一个，避免下拉框看起来空白
+        if (SelectedStep != null && string.IsNullOrWhiteSpace(SelectedStep.CameraName) && StepCameraNames.Count > 0)
+            SelectedStep.CameraName = StepCameraNames[0];
     }
 
     /// <summary>把「相机名称」解析成 SDK 设备序号；兼容 "0: 名称" 的写法。</summary>
