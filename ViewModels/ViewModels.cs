@@ -148,19 +148,39 @@ public class ViewModelBase : INotifyPropertyChanged
 
 // Coded by 温启志 ◆ 微信: 1.8.7.1.9.3.6.1.3.9.9
 
-public class CameraItem
+public class CameraItem : ViewModelBase
 
 {
 
-    public string Name { get; set; } = "";
+    public string Name { get => _name; set => SetField(ref _name, value); }
+    private string _name = "";
 
-    public string Status { get; set; } = "离线";
+    public string Status { get => _status; set => SetField(ref _status, value); }
+    private string _status = "离线";
 
-    public string Resolution { get; set; } = "";
+    public string Resolution { get => _resolution; set => SetField(ref _resolution, value); }
+    private string _resolution = "";
 
 }
 
 
+
+/// <summary>相机连接节点图上的一格：0=未开始 1=进行中 2=完成 3=失败。</summary>
+public sealed class CameraConnectionNode : ViewModelBase
+{
+    public CameraConnectionNode(string title, string detail = "待执行")
+    {
+        Title = title;
+        Detail = detail;
+    }
+
+    public string Title { get; }
+    public string Detail { get => _detail; set => SetField(ref _detail, value); }
+    private string _detail = "待执行";
+
+    public int State { get => _state; set => SetField(ref _state, value); }
+    private int _state;
+}
 
 // 温启志 著 ◇ WeChat 18719361399 ▣
 
@@ -2897,9 +2917,19 @@ public class CameraViewModel : ViewModelBase
 
     public bool IsConnected { get => _isConnected; set { if (SetField(ref _isConnected, value)) OnPropertyChanged(nameof(StatusText)); } }
 
+    private string _statusText = "未连接";
+    public string StatusText { get => _statusText; private set => SetField(ref _statusText, value); }
 
+    // 连接节点图：把"枚举 → 打开 → 应用参数 → 开始采集 → 出图"画出来，定时器同步状态
+    public CameraConnectionNode EnumNode { get; } = new("枚举设备", "待连接");
+    public CameraConnectionNode OpenNode { get; } = new("打开相机", "待连接");
+    public CameraConnectionNode SettingsNode { get; } = new("应用参数", "待连接");
+    public CameraConnectionNode GrabNode { get; } = new("开始采集", "待连接");
+    public CameraConnectionNode PreviewNode { get; } = new("实时画面", "等待出图");
 
-    public string StatusText => IsConnected ? "实时采集中" : "未连接";
+    private readonly System.Windows.Threading.DispatcherTimer _statusTimer;
+    private DateTime _lastFrameAt = DateTime.MinValue;
+    private int _statusTick;
 
     private System.Windows.Media.Imaging.BitmapSource? _liveImage;
 
@@ -2912,6 +2942,20 @@ public class CameraViewModel : ViewModelBase
     public ICommand StartCmd { get; }
 
     public ICommand StopCmd { get; }
+
+    public ICommand SnapshotCmd { get; }
+
+    /// <summary>这些属性一变就把整页参数推给相机，避免"填了但没生效"。</summary>
+    private static readonly HashSet<string> CameraParamProps = new(StringComparer.Ordinal)
+    {
+        nameof(Exposure), nameof(ExposureAuto), nameof(Gain), nameof(GainAuto),
+        nameof(Gamma), nameof(Brightness), nameof(Contrast), nameof(Sharpness),
+        nameof(WhiteBalanceAuto), nameof(WhiteBalanceR), nameof(WhiteBalanceG), nameof(WhiteBalanceB),
+        nameof(FrameRate), nameof(TriggerMode), nameof(TriggerSource), nameof(TriggerEdge), nameof(AcquisitionMode),
+        nameof(BufferCount), nameof(TimeoutMs), nameof(Width), nameof(Height), nameof(PixelFormat),
+        nameof(Binning), nameof(FlipH), nameof(FlipV), nameof(RoiX), nameof(RoiY), nameof(RoiW), nameof(RoiH),
+        nameof(PacketSize), nameof(InterPacketDelay), nameof(SaveImage), nameof(ImageFormat), nameof(SaveImagePath),
+    };
 
     // ---- 相机来源（模拟 / 新版 MVS）----
     public string[] CameraSources { get; } = { "模拟相机", "MVS相机" };
@@ -2950,6 +2994,13 @@ public class CameraViewModel : ViewModelBase
 
         // 捕获 UI 线程 Dispatcher（单例在 UI 线程构造），后台相机线程回调不再依赖 Application.Current
         _uiDispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+
+        _statusTimer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Normal, _uiDispatcher)
+        {
+            Interval = TimeSpan.FromMilliseconds(800),
+        };
+        _statusTimer.Tick += (_, _) => RefreshConnectionStatus();
+        _statusTimer.Start();
 
         SelectedCamera = Cameras[0];
 
@@ -2991,13 +3042,86 @@ public class CameraViewModel : ViewModelBase
 
         StartCmd = new RelayCommand(_ => StartSelectedSource());
 
-        StopCmd = new RelayCommand(_ => { IsConnected = false; HardwareManager.Instance.Camera.Stop(); }, _ => IsConnected);
+        StopCmd = new RelayCommand(_ =>
+        {
+            HardwareManager.Instance.Camera.Stop();
+            IsConnected = false;
+            StatusText = "已停止";
+            ResetConnectionNodes("已停止");
+            UpdateSelectedCameraStatus(false);
+        }, _ => IsConnected);
+
+        SnapshotCmd = new RelayCommand(_ => TakeSnapshot(), _ => IsConnected);
+
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != null && CameraParamProps.Contains(e.PropertyName)) ApplyCurrentSettings();
+        };
 
         // 自动保存/恢复相机列表与连接状态（bin\Data\ui_state.json）
         UiState.AttachVm("Camera", this);
 
         SelectedCamera = Cameras.Count > 0 ? Cameras[0] : null;
 
+    }
+
+    private CameraSettings BuildCameraSettings() => new()
+    {
+        ExposureUs = Exposure * 1000.0,
+        ExposureAuto = ExposureAuto != 0,
+        Gain = Gain,
+        GainAuto = GainAuto != 0,
+        Gamma = Gamma,
+        Brightness = Brightness,
+        Contrast = Contrast,
+        Sharpness = Sharpness,
+        WhiteBalanceAuto = WhiteBalanceAuto != 0,
+        WhiteBalanceR = Math.Max(0.1, WhiteBalanceR / 512.0),
+        WhiteBalanceG = Math.Max(0.1, WhiteBalanceG / 512.0),
+        WhiteBalanceB = Math.Max(0.1, WhiteBalanceB / 512.0),
+        TriggerMode = TriggerMode,
+        TriggerSource = TriggerSource,
+        TriggerEdge = TriggerEdge,
+        AcquisitionMode = AcquisitionMode,
+        BufferCount = BufferCount,
+        FrameRate = FrameRate,
+        TimeoutMs = TimeoutMs,
+        Width = Width,
+        Height = Height,
+        PixelFormat = PixelFormat,
+        Binning = Binning,
+        FlipH = FlipH != 0,
+        FlipV = FlipV != 0,
+        RoiX = RoiX,
+        RoiY = RoiY,
+        RoiW = RoiW,
+        RoiH = RoiH,
+        PacketSize = PacketSize,
+        InterPacketDelay = InterPacketDelay,
+        SaveImage = SaveImage != 0,
+        ImageFormat = ImageFormat,
+        SaveImagePath = SaveImagePath,
+    };
+
+    private void ApplyCurrentSettings()
+    {
+        try { HardwareManager.Instance.Camera.ApplySettings(BuildCameraSettings()); }
+        catch (Exception ex) { MvsPreviewStatus = "参数应用失败：" + ex.Message; }
+    }
+
+    private void TakeSnapshot()
+    {
+        var cam = HardwareManager.Instance.Camera;
+        cam.ApplySettings(BuildCameraSettings());
+        cam.SoftTrigger();
+        var bmp = cam.GrabOne();
+        if (bmp != null)
+        {
+            CameraLiveImage = bmp;
+            _lastFrameAt = DateTime.Now;
+            MvsPreviewStatus = "已拍一张" + (SaveImage != 0 ? $"，已按 {ImageFormat} 自动存图" : "");
+        }
+        else MvsPreviewStatus = "没抓到图：检查触发模式、曝光和相机连接";
     }
 
     private void AttachFrame(ICamera cam)
@@ -3009,9 +3133,8 @@ public class CameraViewModel : ViewModelBase
         {
             var d = _uiDispatcher;
             if (d != null && !d.CheckAccess())
-                d.BeginInvoke(new Action(() => CameraLiveImage = bmp));
-            else
-                CameraLiveImage = bmp;
+                d.BeginInvoke(new Action(() => { CameraLiveImage = bmp; _lastFrameAt = DateTime.Now; }));
+            else { CameraLiveImage = bmp; _lastFrameAt = DateTime.Now; }
         };
         cam.FrameReady += _frameHandler;
         cam.Log += s => MvsPreviewStatus = s;
@@ -3023,32 +3146,144 @@ public class CameraViewModel : ViewModelBase
         MvsPreviewDevices.Clear();
         MvsCameraService.Instance.Refresh();
         foreach (var d in MvsCameraService.Instance.Devices) MvsPreviewDevices.Add(d.ToString());
+        if (MvsPreviewIndex >= MvsPreviewDevices.Count) MvsPreviewIndex = Math.Max(0, MvsPreviewDevices.Count - 1);
         MvsPreviewStatus = MvsCameraService.Instance.Status;
+    }
+
+    private static void SetNode(CameraConnectionNode node, int state, string detail)
+    {
+        node.State = state;
+        node.Detail = detail;
+    }
+
+    private void ResetConnectionNodes(string detail)
+    {
+        SetNode(EnumNode, 0, detail);
+        SetNode(OpenNode, 0, detail);
+        SetNode(SettingsNode, 0, detail);
+        SetNode(GrabNode, 0, detail);
+        SetNode(PreviewNode, 0, detail);
+    }
+
+    private void UpdateSelectedCameraStatus(bool connected, string? resolution = null)
+    {
+        if (SelectedCamera == null) return;
+        SelectedCamera.Status = connected ? "已连接" : "离线";
+        if (!string.IsNullOrWhiteSpace(resolution)) SelectedCamera.Resolution = resolution;
+    }
+
+    /// <summary>定时器轮询：相机状态、节点图、状态胶囊、左侧相机列表一起刷新。</summary>
+    private void RefreshConnectionStatus()
+    {
+        var cam = HardwareManager.Instance.Camera;
+        bool connected = cam.IsConnected;
+
+        if (connected != IsConnected)
+        {
+            IsConnected = connected;
+            if (!connected && EnumNode.State == 2)
+            {
+                ResetConnectionNodes("相机已断开");
+                UpdateSelectedCameraStatus(false);
+                MvsPreviewStatus = "相机连接已断开，请重新连接";
+            }
+        }
+
+        if (connected)
+        {
+            string source = IsMvsSource ? "MVS 相机" : "模拟相机";
+            StatusText = TriggerMode == "连续采集"
+                ? $"{source}实时采集中"
+                : $"{source}已连接（等待触发）";
+
+            SetNode(SettingsNode, 2, $"{Width}×{Height} {PixelFormat}");
+            SetNode(GrabNode, 2, "采集中");
+            if (DateTime.Now - _lastFrameAt < TimeSpan.FromSeconds(3))
+                SetNode(PreviewNode, 2, "出图正常");
+            else if (TriggerMode == "连续采集")
+                SetNode(PreviewNode, 1, "等待新帧");
+
+            UpdateSelectedCameraStatus(true, $"{Width} × {Height}");
+        }
+
+        // MVS 没连上时每 5 秒左右轻声重扫一次设备，页面下拉和状态自己刷新
+        _statusTick++;
+        if (IsMvsSource && !connected && _statusTick % 6 == 0)
+        {
+            MvsCameraService.Instance.Refresh();
+            if (MvsPreviewDevices.Count != MvsCameraService.Instance.Devices.Count)
+            {
+                int keep = MvsPreviewIndex;
+                MvsPreviewDevices.Clear();
+                foreach (var d in MvsCameraService.Instance.Devices) MvsPreviewDevices.Add(d.ToString());
+                MvsPreviewIndex = Math.Clamp(keep, 0, Math.Max(0, MvsPreviewDevices.Count - 1));
+            }
+            MvsPreviewStatus = MvsCameraService.Instance.Status;
+        }
     }
 
     private void StartSelectedSource()
     {
+        ResetConnectionNodes("连接中");
+        SetNode(EnumNode, 1, IsMvsSource ? "枚举设备" : "内置模拟相机");
+
         if (IsMvsSource)
         {
             if (MvsPreviewDevices.Count == 0) RefreshMvsPreview();
-            if (MvsPreviewDevices.Count == 0) { MvsPreviewStatus = MvsCameraService.Instance.Status; return; }
+            if (MvsPreviewDevices.Count == 0)
+            {
+                SetNode(EnumNode, 3, "没找到设备");
+                StatusText = "连接失败";
+                MvsPreviewStatus = MvsCameraService.Instance.Status;
+                return;
+            }
 
+            SetNode(EnumNode, 2, $"找到 {MvsPreviewDevices.Count} 台");
+            SetNode(OpenNode, 1, "打开设备");
             var cam = new MvsCamera(MvsCameraService.Instance.Devices[Math.Clamp(MvsPreviewIndex, 0, MvsPreviewDevices.Count - 1)]);
+            cam.ApplySettings(BuildCameraSettings());
             HardwareManager.Instance.UseRealCamera(cam);
             AttachFrame(cam);
+            SetNode(OpenNode, 2, cam.DeviceName);
         }
         else
         {
+            SetNode(EnumNode, 2, "模拟相机");
+            SetNode(OpenNode, 1, "创建通道");
             if (HardwareManager.Instance.Camera is MvsCamera)
             {
                 var sim = new SimulatedCamera(SelectedCamera?.Name ?? "default");
+                sim.ApplySettings(BuildCameraSettings());
                 HardwareManager.Instance.UseRealCamera(sim);
                 AttachFrame(sim);
             }
+            SetNode(OpenNode, 2, SelectedCamera?.Name ?? "模拟相机");
+        }
+
+        SetNode(SettingsNode, 1, "写入参数");
+        var active = HardwareManager.Instance.Camera;
+        active.ApplySettings(BuildCameraSettings());
+        SetNode(SettingsNode, 2, $"{Width}×{Height} {PixelFormat}");
+
+        SetNode(GrabNode, 1, "启动采集");
+        _lastFrameAt = DateTime.MinValue;
+        active.Start(SelectedCamera?.Name);
+
+        if (!active.IsConnected)
+        {
+            SetNode(GrabNode, 3, "启动失败");
+            StatusText = "连接失败";
+            MvsPreviewStatus = "相机打开或开始采集失败，请检查设备占用和 MVS 运行库";
+            UpdateSelectedCameraStatus(false);
+            return;
         }
 
         IsConnected = true;
-        HardwareManager.Instance.Camera.Start(SelectedCamera?.Name);
+        StatusText = IsMvsSource ? "MVS 相机连接中" : "模拟相机连接中";
+        SetNode(GrabNode, 2, "采集中");
+        SetNode(PreviewNode, 1, "等待首帧");
+        UpdateSelectedCameraStatus(true, $"{Width} × {Height}");
+        MvsPreviewStatus = $"已连接：{(IsMvsSource ? "MVS 相机" : SelectedCamera?.Name ?? "模拟相机")}";
     }
 
 }

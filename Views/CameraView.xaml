@@ -66,6 +66,43 @@
             <Setter Property="Width" Value="440" />
             <Setter Property="Margin" Value="0,0,12,12" />
         </Style>
+
+        <!-- 连接节点：0=等待 1=进行中 2=完成 3=失败 -->
+        <Style x:Key="ConnNodeCard" TargetType="Border">
+            <Setter Property="Width" Value="70" />
+            <Setter Property="Height" Value="62" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="ToolTip" Value="{Binding Detail}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="1">
+                    <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                    <Setter Property="Background" Value="{StaticResource AccentSoftBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="2">
+                    <Setter Property="BorderBrush" Value="{StaticResource SuccessBrush}" />
+                    <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="3">
+                    <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+                    <Setter Property="Background" Value="{StaticResource ErrorBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ConnNodeTitle" TargetType="TextBlock" BasedOn="{StaticResource AppleSubLabel}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="ConnNodeDetail" TargetType="TextBlock" BasedOn="{StaticResource AppleSubLabel}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -98,15 +135,59 @@
                                           ItemsSource="{Binding CameraSources}" SelectedItem="{Binding CameraSource}" />
                                 <Button Style="{StaticResource AppleBtn}" Content="🔄 刷新" DockPanel.Dock="Right" Margin="8,0,0,0"
                                         Command="{Binding RefreshMvsPreviewCmd}"
-                                        Visibility="{Binding IsMvsSource, Converter={StaticResource KindVis}, ConverterParameter=True}" />
+                                        Visibility="{Binding CameraSource, Converter={StaticResource KindVis}, ConverterParameter=MVS相机}" />
                             </DockPanel>
                             <DockPanel Style="{StaticResource AppleRow}" Margin="14,2"
-                                       Visibility="{Binding IsMvsSource, Converter={StaticResource KindVis}, ConverterParameter=True}">
+                                       Visibility="{Binding CameraSource, Converter={StaticResource KindVis}, ConverterParameter=MVS相机}">
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="MVS 设备" />
                                 <ComboBox Style="{StaticResource AppleComboBox}" ItemsSource="{Binding MvsPreviewDevices}"
                                           SelectedIndex="{Binding MvsPreviewIndex, Mode=TwoWay, FallbackValue=0}" />
                             </DockPanel>
                             <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding MvsPreviewStatus}" Margin="14,4,14,8" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 连接节点图：跟随连接动作和定时器自动刷新 -->
+                    <Border Style="{StaticResource BlockCard}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="连接流程（自动刷新）" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="8,10,8,4">
+                                <Border Style="{StaticResource ConnNodeCard}" DataContext="{Binding EnumNode}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource ConnNodeTitle}" Text="枚举设备" />
+                                        <TextBlock Style="{StaticResource ConnNodeDetail}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="→" FontSize="16" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0" />
+                                <Border Style="{StaticResource ConnNodeCard}" DataContext="{Binding OpenNode}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource ConnNodeTitle}" Text="打开相机" />
+                                        <TextBlock Style="{StaticResource ConnNodeDetail}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="→" FontSize="16" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0" />
+                                <Border Style="{StaticResource ConnNodeCard}" DataContext="{Binding SettingsNode}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource ConnNodeTitle}" Text="应用参数" />
+                                        <TextBlock Style="{StaticResource ConnNodeDetail}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="→" FontSize="16" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0" />
+                                <Border Style="{StaticResource ConnNodeCard}" DataContext="{Binding GrabNode}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource ConnNodeTitle}" Text="开始采集" />
+                                        <TextBlock Style="{StaticResource ConnNodeDetail}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="→" FontSize="16" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" Margin="2,0" />
+                                <Border Style="{StaticResource ConnNodeCard}" DataContext="{Binding PreviewNode}">
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Style="{StaticResource ConnNodeTitle}" Text="实时画面" />
+                                        <TextBlock Style="{StaticResource ConnNodeDetail}" Text="{Binding Detail}" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding StatusText}" HorizontalAlignment="Center" Margin="0,2,0,8" />
                         </StackPanel>
                     </Border>
 
@@ -267,15 +348,15 @@
                                         <TextBlock Grid.Column="0" Style="{StaticResource CompactLabel}" Text="R/G/B" />
                                         <StackPanel Grid.Column="1" Margin="0,0,4,0">
                                             <TextBlock Text="R" Style="{StaticResource AppleSubLabel}" FontSize="10" />
-                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="比如 1.0" Text="{Binding WhiteBalanceR}" TextAlignment="Left" />
+                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="512＝不偏色" Text="{Binding WhiteBalanceR}" TextAlignment="Left" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" Margin="0,0,4,0">
                                             <TextBlock Text="G" Style="{StaticResource AppleSubLabel}" FontSize="10" />
-                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="比如 1.0" Text="{Binding WhiteBalanceG}" TextAlignment="Left" />
+                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="512＝不偏色" Text="{Binding WhiteBalanceG}" TextAlignment="Left" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="3">
                                             <TextBlock Text="B" Style="{StaticResource AppleSubLabel}" FontSize="10" />
-                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="比如 1.0" Text="{Binding WhiteBalanceB}" TextAlignment="Left" />
+                                            <TextBox Style="{StaticResource AppleTextField}" ctrl:Hint.Text="512＝不偏色" Text="{Binding WhiteBalanceB}" TextAlignment="Left" />
                                         </StackPanel>
                                     </Grid>
                                 </StackPanel>
@@ -512,9 +593,12 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                                    <Button Style="{StaticResource AppleBtn}" Content="连接相机" Command="{Binding ConnectCmd}" />
-                                    <Button Style="{StaticResource AppleBtnSecondary}" Content="开始采集" Command="{Binding StartCmd}" />
-                                    <Button Style="{StaticResource AppleBtnSecondary}" Content="停止" Command="{Binding StopCmd}" />
+                                    <Button Style="{StaticResource AppleBtn}" Content="连接并开始预览" Command="{Binding ConnectCmd}"
+                                            ToolTip="按当前参数打开所选相机并开始实时预览（模拟相机也走这里）" />
+                                    <Button Style="{StaticResource AppleBtnSecondary}" Content="📷 拍一张" Command="{Binding SnapshotCmd}"
+                                            ToolTip="软触发一次并取一帧；开了自动保存会同时写文件" />
+                                    <Button Style="{StaticResource AppleBtnSecondary}" Content="停止" Command="{Binding StopCmd}"
+                                            ToolTip="停止采集并断开连接" />
                                 </StackPanel>
                                 <Border Grid.Column="1" HorizontalAlignment="Right">
                                     <Border.Style>

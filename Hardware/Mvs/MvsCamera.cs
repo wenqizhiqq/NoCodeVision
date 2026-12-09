@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -48,6 +49,7 @@ public sealed class MvsCamera : ICamera
     public string DeviceName => Device.Name;
     public bool IsOpened => _dev != null && _opened;
     public bool IsGrabbing => _running;
+    public bool IsConnected => IsOpened && _running;
     private bool _opened;
 
     /// <summary>曝光时间（微秒），0 = 不动相机的自动曝光。</summary>
@@ -59,8 +61,24 @@ public sealed class MvsCamera : ICamera
     /// <summary>软触发。打开后由 SoftTriggerOnce() 出手。</summary>
     public bool SoftTrigger { get; set; }
 
+    /// <summary>当前生效的相机页参数。</summary>
+    public CameraSettings Settings => _settings;
+    private CameraSettings _settings = new();
+
     public event Action<BitmapSource>? FrameReady;
     public event Action<string>? Log;
+
+    /// <summary>页面参数改动时调用；已打开则立刻写进相机节点。</summary>
+    public void ApplySettings(CameraSettings s)
+    {
+        _settings = s;
+        ExposureUs = s.ExposureUs;
+        Gain = s.Gain;
+        FrameRate = s.FrameRate;
+        SoftTrigger = !s.Continuous;
+
+        if (_dev != null && _opened) ApplyNodeSettings();
+    }
 
     // ---------------------------------------------------------------- 枚举
 
@@ -137,35 +155,8 @@ public sealed class MvsCamera : ICamera
             ret = _dev.MV_CC_OpenDevice_NET();
             if (ret != MyCamera.MV_OK) { Fail($"打开设备失败 0x{ret:X8}"); return false; }
 
-            if (Device.IsGige)
-            {
-                // 网口相机按厂商示例探测最佳包大小，不设的话大图容易丢包
-                int packet = _dev.MV_CC_GetOptimalPacketSize_NET();
-                if (packet > 0) _dev.MV_CC_SetIntValue_NET("GevSCPSPacketSize", (uint)packet);
-            }
-
-            if (SoftTrigger)
-            {
-                _dev.MV_CC_SetEnumValue_NET("TriggerMode", 1);
-                _dev.MV_CC_SetEnumValueByString_NET("TriggerSource", "Software");
-            }
-            else _dev.MV_CC_SetEnumValue_NET("TriggerMode", 0);
-
-            if (ExposureUs > 0)
-            {
-                _dev.MV_CC_SetEnumValue_NET("ExposureAuto", 0);
-                _dev.MV_CC_SetFloatValue_NET("ExposureTime", (float)ExposureUs);
-            }
-            if (Gain > 0)
-            {
-                _dev.MV_CC_SetEnumValue_NET("GainAuto", 0);
-                _dev.MV_CC_SetFloatValue_NET("Gain", (float)Gain);
-            }
-            if (FrameRate > 0)
-            {
-                _dev.MV_CC_SetBoolValue_NET("AcquisitionFrameRateEnable", true);
-                _dev.MV_CC_SetFloatValue_NET("AcquisitionFrameRate", (float)FrameRate);
-            }
+            // 把相机页所有能映射的节点一次性写进去；不支持的节点会被安全忽略
+            ApplyNodeSettings();
 
             // 断线只在日志里报出来；不在这里回调里 Close/Destroy（SDK 线程里重入会崩）
             _exceptionCb = OnException;
@@ -188,7 +179,12 @@ public sealed class MvsCamera : ICamera
     private void OnException(uint msgType, IntPtr user)
     {
         if (msgType == MyCamera.MV_EXCEPTION_DEV_DISCONNECT)
+        {
+            // SDK 回调线程里不 Close/Destroy，只把状态翻掉；页面定时器会看到断线
+            _opened = false;
+            _running = false;
             Log?.Invoke("[MVS] 相机断线，请重新连接");
+        }
     }
 
     private void Fail(string msg)
@@ -204,6 +200,155 @@ public sealed class MvsCamera : ICamera
         _dev = null;
         _opened = false;
     }
+
+    /// <summary>把相机页参数映射到 MVS 节点；不同相机支持的节点不一样，不支持的直接跳过。</summary>
+    private void ApplyNodeSettings()
+    {
+        if (_dev == null) return;
+        var s = _settings;
+
+        if (Device.IsGige)
+        {
+            int packet = s.PacketSize > 0 ? s.PacketSize : _dev.MV_CC_GetOptimalPacketSize_NET();
+            if (packet > 0) TryInt("GevSCPSPacketSize", packet);
+            if (s.InterPacketDelay > 0)
+            {
+                TryInt("GevSCPSDelay", s.InterPacketDelay);
+                TryInt("GevSCPSDelayMax", s.InterPacketDelay);
+            }
+        }
+
+        TryEnumText("AcquisitionMode", AcquisitionText(s.AcquisitionMode));
+        TryEnumText("PixelFormat", PixelFormatText(s.PixelFormat));
+
+        int bin = FirstDigit(s.Binning);
+        TryInt("BinningHorizontal", bin);
+        TryInt("BinningVertical", bin);
+
+        TryInt("Width", s.Width);
+        TryInt("Height", s.Height);
+        TryInt("OffsetX", s.RoiX);
+        TryInt("OffsetY", s.RoiY);
+        TryInt("MaxNumBuffer", s.BufferCount);
+
+        TryEnum("ExposureAuto", s.ExposureAuto ? 2u : 0u);
+        if (!s.ExposureAuto && s.ExposureUs > 0) TryFloat("ExposureTime", s.ExposureUs);
+        TryEnum("GainAuto", s.GainAuto ? 2u : 0u);
+        if (!s.GainAuto && s.Gain > 0) TryFloat("Gain", s.Gain);
+
+        TryBool("GammaEnable", Math.Abs(s.Gamma - 1.0) > 0.001);
+        if (Math.Abs(s.Gamma - 1.0) > 0.001) TryFloat("Gamma", s.Gamma);
+        if (Math.Abs(s.Brightness) > 0.001)
+        {
+            TryBool("BrightnessEnable", true);
+            TryFloat("Brightness", s.Brightness);
+            TryInt("Brightness", (int)s.Brightness);
+        }
+        if (Math.Abs(s.Contrast) > 0.001)
+        {
+            TryBool("ContrastEnable", true);
+            TryFloat("Contrast", s.Contrast);
+            TryInt("Contrast", (int)s.Contrast);
+        }
+        if (Math.Abs(s.Sharpness) > 0.001)
+        {
+            TryBool("SharpnessEnable", true);
+            TryFloat("Sharpness", s.Sharpness);
+            TryInt("Sharpness", (int)s.Sharpness);
+        }
+
+        TryEnum("BalanceWhiteAuto", s.WhiteBalanceAuto ? 2u : 0u);
+        if (!s.WhiteBalanceAuto)
+        {
+            TryFloat("BalanceWhiteR", s.WhiteBalanceR);
+            TryFloat("BalanceWhiteG", s.WhiteBalanceG);
+            TryFloat("BalanceWhiteB", s.WhiteBalanceB);
+        }
+
+        if (s.FrameRate > 0)
+        {
+            TryBool("AcquisitionFrameRateEnable", true);
+            TryFloat("AcquisitionFrameRate", s.FrameRate);
+        }
+
+        TryBool("ReverseX", s.FlipH);
+        TryBool("ReverseY", s.FlipV);
+
+        TryEnum("TriggerMode", s.Continuous ? 0u : 1u);
+        if (!s.Continuous)
+        {
+            TryEnumText("TriggerSource", TriggerSourceText(s.TriggerSource));
+            TryEnumText("TriggerActivation", TriggerEdgeText(s.TriggerEdge));
+        }
+    }
+
+    private void TryInt(string name, int value)
+    {
+        if (_dev == null) return;
+        try { _dev.MV_CC_SetIntValue_NET(name, (uint)Math.Max(0, value)); } catch { }
+    }
+
+    private void TryFloat(string name, double value)
+    {
+        if (_dev == null) return;
+        try { _dev.MV_CC_SetFloatValue_NET(name, (float)value); } catch { }
+    }
+
+    private void TryBool(string name, bool value)
+    {
+        if (_dev == null) return;
+        try { _dev.MV_CC_SetBoolValue_NET(name, value); } catch { }
+    }
+
+    private void TryEnum(string name, uint value)
+    {
+        if (_dev == null) return;
+        try { _dev.MV_CC_SetEnumValue_NET(name, value); } catch { }
+    }
+
+    private void TryEnumText(string name, string value)
+    {
+        if (_dev == null) return;
+        try { _dev.MV_CC_SetEnumValueByString_NET(name, value); } catch { }
+    }
+
+    private static int FirstDigit(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return 1;
+        foreach (char c in text) if (char.IsDigit(c)) return Math.Max(1, c - '0');
+        return 1;
+    }
+
+    private static string AcquisitionText(string mode) => mode switch
+    {
+        "单帧" => "SingleFrame",
+        "多帧" => "MultiFrame",
+        _ => "Continuous",
+    };
+
+    private static string TriggerSourceText(string source) => source switch
+    {
+        "外部Line0" => "Line0",
+        "外部Line1" => "Line1",
+        "外部Line2" => "Line2",
+        "外部Line3" => "Line3",
+        _ => "Software",
+    };
+
+    private static string TriggerEdgeText(string edge) => edge switch
+    {
+        "下降沿" => "FallingEdge",
+        "任意沿" => "AnyEdge",
+        _ => "RisingEdge",
+    };
+
+    private static string PixelFormatText(string format) => format switch
+    {
+        "Mono8" => "Mono8",
+        "Mono12" => "Mono12",
+        "BGR8" => "BGR8Packed",
+        _ => "RGB8Packed",
+    };
 
     public void Start(string? serial = null)
     {
@@ -250,9 +395,11 @@ public sealed class MvsCamera : ICamera
         catch { return false; }
     }
 
+    bool ICamera.SoftTrigger() => SoftTriggerOnce();
+
     public BitmapSource? GrabOne()
     {
-        using var mat = GrabMat(1000);
+        using var mat = GrabMat(_settings.TimeoutMs > 0 ? _settings.TimeoutMs : 1000);
         return mat == null ? null : ToBitmap(mat);
     }
 
@@ -261,8 +408,9 @@ public sealed class MvsCamera : ICamera
     {
         if (!IsOpened || _dev == null) return null;
 
+        int wait = timeoutMs > 0 ? timeoutMs : (_settings.TimeoutMs > 0 ? _settings.TimeoutMs : 1000);
         var frame = new MyCamera.MV_FRAME_OUT();
-        int ret = _dev.MV_CC_GetImageBuffer_NET(ref frame, timeoutMs);
+        int ret = _dev.MV_CC_GetImageBuffer_NET(ref frame, wait);
         if (ret != MyCamera.MV_OK) return null;
 
         try
@@ -312,6 +460,7 @@ public sealed class MvsCamera : ICamera
             Marshal.Copy(_copy, 0, mat.Data, used);
             if (!mono && srcType != MyCamera.MvGvspPixelType.PixelType_Gvsp_BGR8_Packed)
                 Cv2.CvtColor(mat, mat, ColorConversionCodes.RGB2BGR);
+            if (_settings.SaveImage) SaveFrame(mat);
             return mat;
         }
         finally
@@ -319,6 +468,22 @@ public sealed class MvsCamera : ICamera
             // 拷贝/转换完成后立刻还回去，pBufAddr 在 Free 之后就失效
             _dev.MV_CC_FreeImageBuffer_NET(ref frame);
         }
+    }
+
+    private void SaveFrame(Mat mat)
+    {
+        try
+        {
+            var dir = string.IsNullOrWhiteSpace(_settings.SaveImagePath)
+                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Images")
+                : _settings.SaveImagePath;
+            Directory.CreateDirectory(dir);
+            var ext = "." + _settings.ImageFormat.ToLowerInvariant();
+            var path = Path.Combine(dir, $"mvs_{DateTime.Now:yyyyMMddHHmmssfff}{ext}");
+            Cv2.ImWrite(path, mat);
+            Log?.Invoke($"[MVS] 已存图 {path}");
+        }
+        catch (Exception ex) { Log?.Invoke("[MVS] 存图失败：" + ex.Message); }
     }
 
     public void Close()
