@@ -819,7 +819,7 @@
                         <Border Style="{StaticResource AppleGuideCard}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource AppleGuideTitle}"><Run Text="📷 拍张照片" /> — 给后续步骤提供一张图</TextBlock>
-                                <TextBlock Style="{StaticResource AppleGuideText}" Text="操作顺序：1 选「采集方式」，再点右边那个按钮把图拿到 → 2~3 这一步用的就是这张图（选「打开文件夹」时每跑一次换下一张）→ 4~10 只有接相机才用，用本地图片这几行不用动 → 11~12 用迈德威视相机时才出现 → 最后在下面的图上拖一个框（不框=整张图），然后跑流程。" />
+                                <TextBlock Style="{StaticResource AppleGuideText}" Text="操作顺序：1 选「拍照方式」→ 本地图片点上方按钮选图；接相机时点参数最下面的「抓一张」→ 2~3 这一步用的就是这张图 → 4~10 只有接相机才用，用本地图片这几行不用动 → 最后在下面的图上拖一个框（不框=整张图），然后跑流程。" />
                             </StackPanel>
                         </Border>
                         <TextBlock Style="{StaticResource AppleSectionHeader}" Text="先拿到一张图" />
@@ -830,27 +830,21 @@
                             <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="拍照方式" />
                             <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="140"
                                       ItemsSource="{Binding CaptureModes}" SelectedItem="{Binding SelectedStep.CaptureMode, FallbackValue='打开文件'}" />
-                            <Button Command="{Binding PickImageCmd}" Margin="12,0,0,0">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource AppleBtn}">
-                                        <Setter Property="Content" Value="📂 选图片" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="打开文件夹">
-                                                <Setter Property="Content" Value="📂 选文件夹" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="采集相机">
-                                                <Setter Property="Content" Value="📷 拍一张" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="迈德威视相机">
-                                                <Setter Property="Content" Value="📷 抓一张" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="MVS相机">
-                                                <Setter Property="Content" Value="📷 抓一张" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
+                            <!-- 相机模式的「抓一张」统一放在参数最下面，这里只留本地图片的选图按钮 -->
+                            <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter='打开文件夹,打开文件'}">
+                                <Button Command="{Binding PickImageCmd}" Margin="12,0,0,0">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource AppleBtn}">
+                                            <Setter Property="Content" Value="📂 选图片" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="打开文件夹">
+                                                    <Setter Property="Content" Value="📂 选文件夹" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
                         </DockPanel>
                         <!-- 选相机时不需要图片路径；这条只在本地图片/文件夹模式下出现 -->
                         <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter='打开文件夹,打开文件'}">
@@ -887,12 +881,10 @@
                                     <TextBlock Style="{StaticResource OpBadgeText}" Text="★" />
                                 </Border>
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="相机名称"
-                                           ToolTip="选一个相机；名字不对时点右边刷新重新枚举" />
+                                           ToolTip="选一个相机；列表会在进入流程页和切换步骤时自动更新" />
                                 <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="220"
                                           ItemsSource="{Binding StepCameraNames}"
                                           SelectedItem="{Binding SelectedStep.CameraName, Mode=TwoWay}" />
-                                <Button Style="{StaticResource AppleBtnSecondary}" Content="🔄 刷新" Width="72" Margin="8,0,0,0"
-                                        Command="{Binding RefreshStepCamerasCmd}" ToolTip="重新枚举 MVS / 迈德威视相机" />
                             </DockPanel>
                             <Rectangle Style="{StaticResource AppleDivider}" />
                         </StackPanel>
@@ -1031,16 +1023,6 @@
                                 </Style>
                             </StackPanel.Style>
                             <Rectangle Style="{StaticResource AppleDivider}" />
-                            <DockPanel Style="{StaticResource AppleRow}">
-                                <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
-                                    <TextBlock Style="{StaticResource OpBadgeText}" Text="13" />
-                                </Border>
-                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="MVS 相机" />
-                                <Button Style="{StaticResource AppleBtn}" Content="🔄 刷新" Command="{Binding RefreshMvsCmd}" DockPanel.Dock="Right" Margin="8,0,0,0" />
-                                <Button Style="{StaticResource AppleBtn}" Content="📷 抓一张" Command="{Binding GrabMvsCmd}" DockPanel.Dock="Right" Margin="8,0,0,0" />
-                                <ComboBox Style="{StaticResource AppleComboBox}" ItemsSource="{Binding MvsDevices}"
-                                          SelectedIndex="{Binding SelectedStep.CameraIndex, Mode=TwoWay, FallbackValue=0}" />
-                            </DockPanel>
                             <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding MvsStatus}" Margin="16,2,16,4" TextWrapping="Wrap" />
                             <DockPanel Style="{StaticResource AppleRow}">
                                 <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
@@ -1060,6 +1042,13 @@
                                           IsChecked="{Binding SelectedStep.CameraSoftTrigger, Mode=TwoWay}" />
                             </DockPanel>
                         </StackPanel>
+
+                        <!-- 相机模式的抓图按钮统一放在参数最下面 -->
+                        <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter='采集相机,迈德威视相机,MVS相机'}">
+                            <Button Style="{StaticResource AppleBtn}" Content="📷 抓一张" Command="{Binding PickImageCmd}"
+                                    HorizontalAlignment="Right" Margin="16,8,16,4" ToolTip="按上面选的相机名称和参数抓一张图" />
+                        </StackPanel>
+
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding SelectedStep.ImageSource, Converter={StaticResource BinPath}, FallbackValue='未选择图片'}" Margin="16,4,16,4" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
