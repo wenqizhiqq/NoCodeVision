@@ -12,6 +12,7 @@
 
 
     <UserControl.Resources>
+        <ctrl:KindToVisibilityConverter x:Key="KindVis" />
         <DataTemplate x:Key="CameraItemTemplate">
             <DockPanel LastChildFill="True">
                 <ctrl:AppleIconTile Glyph="📷" TileSize="24" Margin="0,0,10,0" VerticalAlignment="Center" />
@@ -86,6 +87,28 @@
 
                 <!-- 分块布局：预览 + 各参数组作为卡片横向平铺、自动换行 -->
                 <WrapPanel Orientation="Horizontal">
+
+                    <!-- 相机来源：选模拟还是新版 MVS 相机，选 MVS 后「连接/开始」就走真实相机 -->
+                    <Border Style="{StaticResource BlockCard}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="相机来源" />
+                            <DockPanel Style="{StaticResource AppleRow}" Margin="14,6">
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="用哪台" />
+                                <ComboBox Style="{StaticResource AppleComboBox}" Width="130" DockPanel.Dock="Left"
+                                          ItemsSource="{Binding CameraSources}" SelectedItem="{Binding CameraSource}" />
+                                <Button Style="{StaticResource AppleBtn}" Content="🔄 刷新" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                        Command="{Binding RefreshMvsPreviewCmd}"
+                                        Visibility="{Binding IsMvsSource, Converter={StaticResource KindVis}, ConverterParameter=True}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource AppleRow}" Margin="14,2"
+                                       Visibility="{Binding IsMvsSource, Converter={StaticResource KindVis}, ConverterParameter=True}">
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="MVS 设备" />
+                                <ComboBox Style="{StaticResource AppleComboBox}" ItemsSource="{Binding MvsPreviewDevices}"
+                                          SelectedIndex="{Binding MvsPreviewIndex, Mode=TwoWay, FallbackValue=0}" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding MvsPreviewStatus}" Margin="14,4,14,8" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
 
                     <!-- 实时预览 -->
                     <Border Style="{StaticResource BlockCard}">

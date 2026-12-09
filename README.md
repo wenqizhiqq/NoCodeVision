@@ -35,6 +35,8 @@ NoCodeVision 是一套运行在 Windows 上的机器视觉软件，用 C# + WPF 
 
 支持多相机，每台可以单独调曝光、增益、明暗曲线、白平衡、锐度；拍照方式有连续拍、软件触发、硬件触发三种；还能设像素格式、像素合并、镜像，以及把照片存到指定文件夹。
 
+迈德威视相机两套 SDK 都接好了：老版 `MVCAMSDK` 的「迈德威视相机」，以及新版 MVS（`MvCameraControl.Net.dll`）的「MVS相机」。相机页顶部选「相机来源 = MVS相机」→ 刷新 → 连接即可预览；流程里「拍张照片」的拍照方式也能选「MVS相机」，可设曝光(微秒)、增益、帧率、软触发（填 0 = 不动相机原设置）。按厂商示例实现枚举 → CreateDevice → OpenDevice → 设置参数 → StartGrabbing → GetImageBuffer → FreeImageBuffer 的完整流程；没装 MVS 运行库时只提示原因，不会崩。
+
 ![相机](docs/screenshots/03-camera.png)
 
 ### 4. 机械 —— 控制卡、轴、IO、气缸

@@ -843,6 +843,9 @@
                                             <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="迈德威视相机">
                                                 <Setter Property="Content" Value="📷 抓一张" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="MVS相机">
+                                                <Setter Property="Content" Value="📷 抓一张" />
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Button.Style>
@@ -993,6 +996,48 @@
                                 <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="每张图拍多少行" Margin="12,0,6,0" />
                                 <TextBox Style="{StaticResource AppleTextField}" Width="80"
                                          Text="{Binding SelectedStep.CameraSpliceLines, Mode=TwoWay, FallbackValue=1024}" />
+                            </DockPanel>
+                        </StackPanel>
+                        <!-- 新版 MVS 相机（MvCameraControl）：曝光/增益/帧率/软触发，填 0 就是不动相机原设置 -->
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding SelectedStep.CaptureMode}" Value="MVS相机">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <Rectangle Style="{StaticResource AppleDivider}" />
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
+                                    <TextBlock Style="{StaticResource OpBadgeText}" Text="13" />
+                                </Border>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="MVS 相机" />
+                                <Button Style="{StaticResource AppleBtn}" Content="🔄 刷新" Command="{Binding RefreshMvsCmd}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                <Button Style="{StaticResource AppleBtn}" Content="📷 抓一张" Command="{Binding GrabMvsCmd}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                <ComboBox Style="{StaticResource AppleComboBox}" ItemsSource="{Binding MvsDevices}"
+                                          SelectedIndex="{Binding SelectedStep.CameraIndex, Mode=TwoWay, FallbackValue=0}" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding MvsStatus}" Margin="16,2,16,4" TextWrapping="Wrap" />
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
+                                    <TextBlock Style="{StaticResource OpBadgeText}" Text="14" />
+                                </Border>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="曝光(微秒)" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="80" Text="{Binding SelectedStep.CameraExposureUs, Mode=TwoWay, FallbackValue=0}" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="增益" Margin="12,0,6,0" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="70" Text="{Binding SelectedStep.CameraGain, Mode=TwoWay, FallbackValue=0}" />
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="帧率" Margin="12,0,6,0" />
+                                <TextBox Style="{StaticResource AppleTextField}" Width="70" Text="{Binding SelectedStep.CameraFrameRate, Mode=TwoWay, FallbackValue=0}" />
+                            </DockPanel>
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <TextBlock Style="{StaticResource AppleSubLabel}" DockPanel.Dock="Left" Margin="16,0,8,0" TextWrapping="Wrap"
+                                           Text="曝光/增益/帧率填 0 = 不动相机原来的设置；软触发时由「抓一张」发一次触发" />
+                                <CheckBox Content="软触发" Style="{StaticResource AppleCheckBox}"
+                                          IsChecked="{Binding SelectedStep.CameraSoftTrigger, Mode=TwoWay}" />
                             </DockPanel>
                         </StackPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />

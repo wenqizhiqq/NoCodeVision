@@ -578,6 +578,19 @@ public class VisionFlowStep : ViewModelBase
 
     private int _cameraSpliceLines = 1024;
 
+    // ---- 新版 MVS 相机参数（拍张照片 → MVS相机 时用）----
+    public double CameraExposureUs { get => _cameraExposureUs; set => SetField(ref _cameraExposureUs, value); }
+    private double _cameraExposureUs;
+
+    public double CameraGain { get => _cameraGain; set => SetField(ref _cameraGain, value); }
+    private double _cameraGain;
+
+    public double CameraFrameRate { get => _cameraFrameRate; set => SetField(ref _cameraFrameRate, value); }
+    private double _cameraFrameRate;
+
+    public bool CameraSoftTrigger { get => _cameraSoftTrigger; set => SetField(ref _cameraSoftTrigger, value); }
+    private bool _cameraSoftTrigger;
+
     public string ModbusIp { get => _modbusIp; set => SetField(ref _modbusIp, value); }
 
     private string _modbusIp = "";
@@ -2900,6 +2913,31 @@ public class CameraViewModel : ViewModelBase
 
     public ICommand StopCmd { get; }
 
+    // ---- 相机来源（模拟 / 新版 MVS）----
+    public string[] CameraSources { get; } = { "模拟相机", "MVS相机" };
+
+    private string _cameraSource = "模拟相机";
+    public string CameraSource
+    {
+        get => _cameraSource;
+        set { if (SetField(ref _cameraSource, value)) OnPropertyChanged(nameof(IsMvsSource)); }
+    }
+
+    public bool IsMvsSource => _cameraSource == "MVS相机";
+
+    public System.Collections.ObjectModel.ObservableCollection<string> MvsPreviewDevices { get; } = new();
+
+    private int _mvsPreviewIndex;
+    public int MvsPreviewIndex { get => _mvsPreviewIndex; set => SetField(ref _mvsPreviewIndex, value); }
+
+    private string _mvsPreviewStatus = "点「刷新」枚举 MVS 相机";
+    public string MvsPreviewStatus { get => _mvsPreviewStatus; set => SetField(ref _mvsPreviewStatus, value); }
+
+    public ICommand RefreshMvsPreviewCmd { get; }
+
+    private Action<System.Windows.Media.Imaging.BitmapSource>? _frameHandler;
+    private ICamera? _subscribedCam;
+
     /// <summary>构造时捕获 UI 线程 Dispatcher，避免后台相机线程里 Application.Current 为空导致 NullReferenceException。</summary>
     private readonly System.Windows.Threading.Dispatcher _uiDispatcher;
 
@@ -2915,14 +2953,7 @@ public class CameraViewModel : ViewModelBase
 
         SelectedCamera = Cameras[0];
 
-        HardwareManager.Instance.Camera.FrameReady += bmp =>
-        {
-            var d = _uiDispatcher;
-            if (d != null && !d.CheckAccess())
-                d.BeginInvoke(new Action(() => CameraLiveImage = bmp));
-            else
-                CameraLiveImage = bmp;
-        };
+        AttachFrame(HardwareManager.Instance.Camera);
 
 
 
@@ -2954,9 +2985,11 @@ public class CameraViewModel : ViewModelBase
 
 
 
-        ConnectCmd = new RelayCommand(_ => { IsConnected = true; HardwareManager.Instance.Camera.Start(SelectedCamera?.Name); });
+        RefreshMvsPreviewCmd = new RelayCommand(_ => RefreshMvsPreview());
 
-        StartCmd = new RelayCommand(_ => { IsConnected = true; HardwareManager.Instance.Camera.Start(SelectedCamera?.Name); });
+        ConnectCmd = new RelayCommand(_ => StartSelectedSource());
+
+        StartCmd = new RelayCommand(_ => StartSelectedSource());
 
         StopCmd = new RelayCommand(_ => { IsConnected = false; HardwareManager.Instance.Camera.Stop(); }, _ => IsConnected);
 
@@ -2965,6 +2998,57 @@ public class CameraViewModel : ViewModelBase
 
         SelectedCamera = Cameras.Count > 0 ? Cameras[0] : null;
 
+    }
+
+    private void AttachFrame(ICamera cam)
+    {
+        if (_subscribedCam != null && _frameHandler != null)
+            _subscribedCam.FrameReady -= _frameHandler;
+
+        _frameHandler = bmp =>
+        {
+            var d = _uiDispatcher;
+            if (d != null && !d.CheckAccess())
+                d.BeginInvoke(new Action(() => CameraLiveImage = bmp));
+            else
+                CameraLiveImage = bmp;
+        };
+        cam.FrameReady += _frameHandler;
+        cam.Log += s => MvsPreviewStatus = s;
+        _subscribedCam = cam;
+    }
+
+    private void RefreshMvsPreview()
+    {
+        MvsPreviewDevices.Clear();
+        MvsCameraService.Instance.Refresh();
+        foreach (var d in MvsCameraService.Instance.Devices) MvsPreviewDevices.Add(d.ToString());
+        MvsPreviewStatus = MvsCameraService.Instance.Status;
+    }
+
+    private void StartSelectedSource()
+    {
+        if (IsMvsSource)
+        {
+            if (MvsPreviewDevices.Count == 0) RefreshMvsPreview();
+            if (MvsPreviewDevices.Count == 0) { MvsPreviewStatus = MvsCameraService.Instance.Status; return; }
+
+            var cam = new MvsCamera(MvsCameraService.Instance.Devices[Math.Clamp(MvsPreviewIndex, 0, MvsPreviewDevices.Count - 1)]);
+            HardwareManager.Instance.UseRealCamera(cam);
+            AttachFrame(cam);
+        }
+        else
+        {
+            if (HardwareManager.Instance.Camera is MvsCamera)
+            {
+                var sim = new SimulatedCamera(SelectedCamera?.Name ?? "default");
+                HardwareManager.Instance.UseRealCamera(sim);
+                AttachFrame(sim);
+            }
+        }
+
+        IsConnected = true;
+        HardwareManager.Instance.Camera.Start(SelectedCamera?.Name);
     }
 
 }
@@ -4472,7 +4556,7 @@ public class FlowViewModel : ViewModelBase
 
     public string[] StatusOptions { get; } = { "未开始", "运行中", "已完成", "已跳过", "等待中", "错误", "超时", "已暂停", "通过", "不通过", "告警", "采集成功", "采集失败", "匹配成功", "匹配失败", "ROI 内", "ROI 外", "尺寸合格", "尺寸超差", "亮度正常", "亮度异常", "通讯正常", "通讯中断", "运动完成", "到位", "未到位", "动作完成" };
 
-    public string[] CaptureModes { get; } = { "采集相机", "迈德威视相机", "打开文件夹", "打开文件" };
+    public string[] CaptureModes { get; } = { "采集相机", "迈德威视相机", "MVS相机", "打开文件夹", "打开文件" };
 
     /// <summary>「图里找图案」一个算子里的三种找法：普通（灰度）、赶节拍（快速）、只看外形（轮廓）。</summary>
     public string[] MatchModes { get; } = { "灰度匹配", "快速匹配", "轮廓匹配" };
@@ -5938,6 +6022,42 @@ public class FlowViewModel : ViewModelBase
         MindVisionStatus = MindVisionService.Instance.Status;
     }
 
+    void RefreshMvsCameras()
+    {
+        MvsDevices.Clear();
+        MvsCameraService.Instance.Refresh();
+        foreach (var d in MvsCameraService.Instance.Devices) MvsDevices.Add(d.ToString());
+        MvsStatus = MvsCameraService.Instance.Status;
+    }
+
+    void GrabMvsFrame()
+    {
+        if (_selectedStep == null) return;
+        var step = _selectedStep;
+        var mat = MvsCameraService.Instance.Grab(step.CameraIndex, step.CameraExposureUs,
+            step.CameraGain, step.CameraFrameRate, step.CameraSoftTrigger, 1200, out var why);
+        if (mat == null)
+        {
+            MvsStatus = why;
+            step.StatusText = "抓图失败";
+            step.ActualValue = why;
+            return;
+        }
+        using (mat)
+        {
+            var tmp = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+            Cv2.ImWrite(tmp, mat);
+            step.ImageSource = tmp;
+            step.StatusText = "已采集";
+            step.ActualValue = $"MVS 相机图 {mat.Width}×{mat.Height}";
+            CurrentImagePath = tmp;
+            LoadCurrentImageSource();
+            _sharedImage?.Dispose();
+            _sharedImage = Cv2.ImRead(tmp, ImreadModes.Color);
+        }
+        MvsStatus = why;
+    }
+
     void GrabMindVisionFrame()
     {
         if (_selectedStep == null) return;
@@ -6308,6 +6428,15 @@ public class FlowViewModel : ViewModelBase
 
     public ICommand GrabCameraCmd { get; }
 
+    // ===== 新版迈德威视 MVS 相机 =====
+    public System.Collections.ObjectModel.ObservableCollection<string> MvsDevices { get; } = new();
+
+    public string MvsStatus { get => _mvsStatus; set => SetField(ref _mvsStatus, value); }
+    private string _mvsStatus = "点「🔄 刷新」枚举 MVS 相机";
+
+    public ICommand RefreshMvsCmd { get; }
+    public ICommand GrabMvsCmd { get; }
+
     public ICommand ConfirmTemplateCmd { get; }
 
     public ICommand StartMatchCmd { get; }
@@ -6425,6 +6554,9 @@ public class FlowViewModel : ViewModelBase
             RefreshCamerasCmd = new RelayCommand(_ => RefreshMindVisionCameras());
 
             GrabCameraCmd = new RelayCommand(_ => GrabMindVisionFrame());
+
+            RefreshMvsCmd = new RelayCommand(_ => RefreshMvsCameras());
+            GrabMvsCmd = new RelayCommand(_ => GrabMvsFrame());
 
             TestModbusCmd = new RelayCommand(_ => TestModbusConnection());
 
@@ -8315,8 +8447,22 @@ public class FlowViewModel : ViewModelBase
 
                         }
 
-                        step.ActualValue = mvWhy;      // 工业相机没抓到，下面再试普通摄像头
+                        step.ActualValue = mvWhy;      // 旧 SDK 没抓到，接着试新版 MVS 相机
+                    }
 
+                    // ①-b 新版 MVS 相机（MvCameraControl）
+                    using (var mvs = MvsCameraService.Instance.Grab(step.CameraIndex, step.CameraExposureUs,
+                        step.CameraGain, step.CameraFrameRate, step.CameraSoftTrigger, 1200, out var mvsWhy))
+                    {
+                        if (mvs != null)
+                        {
+                            var mvsPath = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+                            Cv2.ImWrite(mvsPath, mvs);
+                            step.ImageSource = mvsPath;
+                            step.ParamSummary = $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
+                            return mvs.Clone();
+                        }
+                        if (!string.IsNullOrWhiteSpace(mvsWhy)) step.ActualValue = mvsWhy;
                     }
 
                     // ② 普通 USB 摄像头（OpenCV）
@@ -8355,6 +8501,19 @@ public class FlowViewModel : ViewModelBase
 
                     return frame.Clone();
 
+                }
+
+                case "MVS相机":
+                {
+                    var mat = MvsCameraService.Instance.Grab(step.CameraIndex, step.CameraExposureUs,
+                        step.CameraGain, step.CameraFrameRate, step.CameraSoftTrigger, 1200, out var mvsWhy);
+                    if (mat == null) { step.ActualValue = mvsWhy; return null; }
+
+                    var mvsPath = Path.Combine(NoCodeVision.Helpers.AppPaths.TempDirectory, $"ncv_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+                    Cv2.ImWrite(mvsPath, mat);
+                    step.ImageSource = mvsPath;
+                    step.ParamSummary = $"MVS 相机 · {Helpers.AppPaths.ToStoredPath(mvsPath)}";
+                    return mat;
                 }
 
                 case "迈德威视相机":
