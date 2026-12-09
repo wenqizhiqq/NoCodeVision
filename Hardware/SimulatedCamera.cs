@@ -237,7 +237,7 @@ public sealed class SimulatedCamera : ICamera
         try
         {
             var dir = string.IsNullOrWhiteSpace(_settings.SaveImagePath)
-                ? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Images")
+                ? NoCodeVision.Helpers.AppPaths.CapturedImagesDirectory
                 : _settings.SaveImagePath;
             Directory.CreateDirectory(dir);
             var ext = "." + _settings.ImageFormat.ToLowerInvariant();

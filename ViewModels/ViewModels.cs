@@ -586,6 +586,11 @@ public class VisionFlowStep : ViewModelBase
 
     private int _cameraIndex;
 
+    /// <summary>按名字选相机：模拟通道名 / MVS 设备名 / 迈德威视设备名。</summary>
+    public string CameraName { get => _cameraName; set => SetField(ref _cameraName, value); }
+
+    private string _cameraName = "";
+
     public bool CameraLineScan { get => _cameraLineScan; set => SetField(ref _cameraLineScan, value); }
 
     private bool _cameraLineScan;
@@ -2907,7 +2912,7 @@ public class CameraViewModel : ViewModelBase
 
 
 
-    private string _saveImagePath = Path.Combine(NoCodeVision.Helpers.AppPaths.DataDirectory, "Images");
+    private string _saveImagePath = NoCodeVision.Helpers.AppPaths.CapturedImagesDirectory;
 
     public string SaveImagePath { get => _saveImagePath; set => SetField(ref _saveImagePath, value); }
 
@@ -4793,6 +4798,11 @@ public class FlowViewModel : ViewModelBase
 
     public string[] CaptureModes { get; } = { "采集相机", "迈德威视相机", "MVS相机", "打开文件夹", "打开文件" };
 
+    /// <summary>「拍张照片」里可选的相机名称：模拟通道、MVS 设备、迈德威视设备。</summary>
+    public System.Collections.ObjectModel.ObservableCollection<string> StepCameraNames { get; } = new();
+
+    public ICommand RefreshStepCamerasCmd { get; }
+
     /// <summary>「图里找图案」一个算子里的三种找法：普通（灰度）、赶节拍（快速）、只看外形（轮廓）。</summary>
     public string[] MatchModes { get; } = { "灰度匹配", "快速匹配", "轮廓匹配" };
 
@@ -6255,6 +6265,7 @@ public class FlowViewModel : ViewModelBase
         MindVisionService.Instance.Refresh();
         foreach (var d in MindVisionService.Instance.Devices) MindVisionDevices.Add(d.ToString());
         MindVisionStatus = MindVisionService.Instance.Status;
+        RefreshStepCameraNames();
     }
 
     void RefreshMvsCameras()
@@ -6263,6 +6274,108 @@ public class FlowViewModel : ViewModelBase
         MvsCameraService.Instance.Refresh();
         foreach (var d in MvsCameraService.Instance.Devices) MvsDevices.Add(d.ToString());
         MvsStatus = MvsCameraService.Instance.Status;
+        RefreshStepCameraNames();
+    }
+
+    private void RefreshStepCameraNames(bool rescan = false)
+    {
+        if (rescan)
+        {
+            MvsCameraService.Instance.Refresh();
+            MindVisionService.Instance.Refresh();
+        }
+
+        var names = new List<string>();
+        void Add(string? name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            if (!names.Contains(name, StringComparer.OrdinalIgnoreCase)) names.Add(name);
+        }
+
+        if (CameraViewModel.Instance != null)
+            foreach (var c in CameraViewModel.Instance.Cameras) Add(c.Name);
+        foreach (var d in MvsCameraService.Instance.Devices) Add(d.ToString());
+        foreach (var d in MindVisionService.Instance.Devices) Add(d.ToString());
+        Add(SelectedStep?.CameraName);
+
+        StepCameraNames.Clear();
+        foreach (var n in names) StepCameraNames.Add(n);
+    }
+
+    /// <summary>把「相机名称」解析成 SDK 设备序号；兼容 "0: 名称" 的写法。</summary>
+    private static int ResolveDeviceIndex(string name, IEnumerable<string> displayNames)
+    {
+        int i = 0;
+        foreach (var display in displayNames)
+        {
+            if (string.Equals(display, name, StringComparison.OrdinalIgnoreCase)
+                || display.StartsWith(name + ":", StringComparison.OrdinalIgnoreCase)) return i;
+            i++;
+        }
+        string prefix = name.Split(':')[0].Trim();
+        return int.TryParse(prefix, out int idx) ? idx : -1;
+    }
+
+    /// <summary>按步骤里选的相机名称抓一张；同时支持模拟通道、MVS、迈德威视。</summary>
+    private Mat? GrabNamedCamera(VisionFlowStep step, out string why, out string imagePath)
+    {
+        why = "";
+        imagePath = "";
+        string name = step.CameraName?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(name)) return null;
+
+        int mvsIndex = ResolveDeviceIndex(name, MvsCameraService.Instance.Devices.Select(d => d.ToString()));
+        if (mvsIndex >= 0)
+        {
+            var mat = MvsCameraService.Instance.Grab(mvsIndex, step.CameraExposureUs, step.CameraGain,
+                step.CameraFrameRate, step.CameraSoftTrigger, step.Timeout, out var mvsWhy);
+            if (mat == null) { why = mvsWhy; return null; }
+            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_mvs_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+            Cv2.ImWrite(imagePath, mat);
+            return mat;
+        }
+
+        int mvIndex = ResolveDeviceIndex(name, MindVisionService.Instance.Devices.Select(d => d.ToString()));
+        if (mvIndex >= 0)
+        {
+            var mat = MindVisionService.Instance.Grab(mvIndex, step.CameraLineScan,
+                step.CameraLineRate, step.CameraSpliceLines, out var mvWhy);
+            if (mat == null) { why = mvWhy; return null; }
+            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_mv_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+            Cv2.ImWrite(imagePath, mat);
+            return mat;
+        }
+
+        bool isSim = CameraViewModel.Instance?.Cameras.Any(c =>
+            string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)) == true;
+        if (isSim)
+        {
+            var cam = HardwareManager.Instance.GetOrCreateCamera(name);
+            cam.ApplySettings(new CameraSettings
+            {
+                ExposureUs = step.Exposure * 1000.0,
+                Gain = step.Gain,
+                TriggerMode = step.TriggerMode,
+                Width = step.ImageWidth,
+                Height = step.ImageHeight,
+                PixelFormat = step.PixelFormat,
+                SaveImage = step.SaveImage != 0,
+            });
+            cam.SoftTrigger();
+            var bmp = cam.GrabOne();
+            if (bmp == null) { why = $"{name} 没出图（检查拍照时机和触发）"; return null; }
+            imagePath = Path.Combine(AppPaths.TempDirectory, $"ncv_named_sim_{DateTime.Now:yyyyMMddHHmmssfff}.png");
+            using (var stream = File.Create(imagePath))
+            {
+                var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                encoder.Save(stream);
+            }
+            return Cv2.ImRead(imagePath, ImreadModes.Color);
+        }
+
+        why = $"找不到相机「{name}」，点流程参数里的「🔄 刷新」重新枚举";
+        return null;
     }
 
     void GrabMvsFrame()
@@ -6793,6 +6906,11 @@ public class FlowViewModel : ViewModelBase
             RefreshMvsCmd = new RelayCommand(_ => RefreshMvsCameras());
             GrabMvsCmd = new RelayCommand(_ => GrabMvsFrame());
 
+            RefreshStepCamerasCmd = new RelayCommand(_ => RefreshStepCameraNames(true));
+            RefreshStepCameraNames();
+            if (CameraViewModel.Instance != null)
+                CameraViewModel.Instance.Cameras.CollectionChanged += (_, _) => RefreshStepCameraNames();
+
             TestModbusCmd = new RelayCommand(_ => TestModbusConnection());
 
             PickGoldenImageCmd = new RelayCommand(_ =>
@@ -7298,7 +7416,7 @@ public class FlowViewModel : ViewModelBase
 
             using var tpl = new Mat(src, roi);
 
-            var tplDir = Path.Combine(NoCodeVision.Helpers.AppPaths.DataDirectory, "templates");
+            var tplDir = NoCodeVision.Helpers.AppPaths.TemplateImagesDirectory;
 
             Directory.CreateDirectory(tplDir);
 
@@ -8654,6 +8772,14 @@ public class FlowViewModel : ViewModelBase
                 case "采集相机":
 
                 {
+                    if (!string.IsNullOrWhiteSpace(step.CameraName))
+                    {
+                        var named = GrabNamedCamera(step, out var namedWhy, out var namedPath);
+                        if (named == null) { step.ActualValue = namedWhy; return null; }
+                        step.ImageSource = namedPath;
+                        step.ParamSummary = $"{step.CameraName} · {Helpers.AppPaths.ToStoredPath(namedPath)}";
+                        return named;
+                    }
 
                     // ① 有工业相机（迈德威视）就先用它——真实 SDK 抓帧
 
@@ -8740,6 +8866,15 @@ public class FlowViewModel : ViewModelBase
 
                 case "MVS相机":
                 {
+                    if (!string.IsNullOrWhiteSpace(step.CameraName))
+                    {
+                        var named = GrabNamedCamera(step, out var namedWhy, out var namedPath);
+                        if (named == null) { step.ActualValue = namedWhy; return null; }
+                        step.ImageSource = namedPath;
+                        step.ParamSummary = $"{step.CameraName} · {Helpers.AppPaths.ToStoredPath(namedPath)}";
+                        return named;
+                    }
+
                     var mat = MvsCameraService.Instance.Grab(step.CameraIndex, step.CameraExposureUs,
                         step.CameraGain, step.CameraFrameRate, step.CameraSoftTrigger, 1200, out var mvsWhy);
                     if (mat == null) { step.ActualValue = mvsWhy; return null; }
@@ -8754,6 +8889,14 @@ public class FlowViewModel : ViewModelBase
                 case "迈德威视相机":
 
                 {
+                    if (!string.IsNullOrWhiteSpace(step.CameraName))
+                    {
+                        var named = GrabNamedCamera(step, out var namedWhy, out var namedPath);
+                        if (named == null) { step.ActualValue = namedWhy; return null; }
+                        step.ImageSource = namedPath;
+                        step.ParamSummary = $"{step.CameraName} · {Helpers.AppPaths.ToStoredPath(namedPath)}";
+                        return named;
+                    }
 
                     var mat = MindVisionService.Instance.Grab(step.CameraIndex, step.CameraLineScan,
 
@@ -14305,7 +14448,7 @@ public class FlowViewModel : ViewModelBase
 
                     if (src == null || src.Empty()) { step.ActualValue = "没有图像"; step.StatusText = "保存失败"; break; }
 
-                    var dir = string.IsNullOrWhiteSpace(step.SavePath) ? Path.Combine(AppContext.BaseDirectory, "Data", "Images") : step.SavePath;
+                    var dir = string.IsNullOrWhiteSpace(step.SavePath) ? NoCodeVision.Helpers.AppPaths.CapturedImagesDirectory : step.SavePath;
 
                     Directory.CreateDirectory(dir);
 

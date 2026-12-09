@@ -876,6 +876,23 @@
                         </StackPanel>
                         <Rectangle Style="{StaticResource AppleDivider}" />
                         <TextBlock Style="{StaticResource AppleSectionHeader}" Text="相机参数（只有选相机才用，用本地图片这几行不用动）" />
+                        <!-- 选相机：模拟通道、MVS 设备、迈德威视设备都在一个下拉里 -->
+                        <StackPanel Visibility="{Binding SelectedStep.CaptureMode, Converter={StaticResource KindVis}, ConverterParameter='采集相机,迈德威视相机,MVS相机'}">
+                            <DockPanel Style="{StaticResource AppleRow}">
+                                <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
+                                    <TextBlock Style="{StaticResource OpBadgeText}" Text="★" />
+                                </Border>
+                                <TextBlock Style="{StaticResource AppleLabel}" DockPanel.Dock="Left" Text="相机名称"
+                                           ToolTip="选一个相机；名字不对时点右边刷新重新枚举" />
+                                <ComboBox DockPanel.Dock="Left" Style="{StaticResource AppleComboBox}" Width="220"
+                                          IsEditable="True"
+                                          ItemsSource="{Binding StepCameraNames}"
+                                          Text="{Binding SelectedStep.CameraName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Style="{StaticResource AppleBtnSecondary}" Content="🔄 刷新" Width="72" Margin="8,0,0,0"
+                                        Command="{Binding RefreshStepCamerasCmd}" ToolTip="重新枚举 MVS / 迈德威视相机" />
+                            </DockPanel>
+                            <Rectangle Style="{StaticResource AppleDivider}" />
+                        </StackPanel>
                         <DockPanel Style="{StaticResource AppleRow}">
                         <Border DockPanel.Dock="Left" Style="{StaticResource OpBadge}">
                             <TextBlock Style="{StaticResource OpBadgeText}" Text="4" />

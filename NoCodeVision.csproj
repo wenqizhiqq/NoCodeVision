@@ -65,12 +65,7 @@
     </Content>
   </ItemGroup>
 
-  <!-- 示例样张：随编译复制到 bin\SampleImages，流程模板按相对路径读取 -->
-  <ItemGroup>
-    <Content Include="SampleImages\**\*.*">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-  </ItemGroup>
+  <!-- 示例样张留在工程根目录的 SampleImages，不复制进 bin；运行时按 AppPaths.SampleImagesDirectory 读取 -->
 
   <!-- 迈德威视相机 SDK：优先用仓库里的 Libs（换机器不用装 SDK 也能编译运行） -->
   <ItemGroup Condition="Exists('Libs\MVCAMSDK_X64.dll')">

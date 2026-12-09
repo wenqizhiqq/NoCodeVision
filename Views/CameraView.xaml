@@ -61,10 +61,14 @@
             <Setter Property="Margin" Value="8,6,8,2" />
             <Setter Property="Padding" Value="0,2" />
         </Style>
-        <!-- 分块卡片：横向平铺用，固定宽度、紧凑边距 -->
+        <!-- 左侧参数卡片：占满参数栏宽度 -->
         <Style x:Key="BlockCard" TargetType="Border" BasedOn="{StaticResource AppleGroupCard}">
-            <Setter Property="Width" Value="440" />
-            <Setter Property="Margin" Value="0,0,12,12" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0,0,8,12" />
+        </Style>
+        <Style x:Key="PreviewCard" TargetType="Border" BasedOn="{StaticResource AppleGroupCard}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="8,2,12,12" />
         </Style>
 
         <!-- 连接节点：0=等待 1=进行中 2=完成 3=失败 -->
@@ -107,7 +111,8 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="260" />
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="520" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -122,8 +127,8 @@
             <StackPanel Margin="0,2,0,8">
                 <TextBlock Style="{StaticResource iOSTitle}" Text="相机" />
 
-                <!-- 分块布局：预览 + 各参数组作为卡片横向平铺、自动换行 -->
-                <WrapPanel Orientation="Horizontal">
+                <!-- 左侧：所有参数卡片纵向排列 -->
+                <StackPanel>
 
                     <!-- 相机来源：选模拟还是新版 MVS 相机，选 MVS 后「连接/开始」就走真实相机 -->
                     <Border Style="{StaticResource BlockCard}">
@@ -188,33 +193,6 @@
                                 </Border>
                             </StackPanel>
                             <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding StatusText}" HorizontalAlignment="Center" Margin="0,2,0,8" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 实时预览 -->
-                    <Border Style="{StaticResource BlockCard}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource AppleSectionHeader}" Text="实时画面" />
-                            <Border Margin="14,4,14,8" Background="{StaticResource PreviewBgBrush}" CornerRadius="10"
-                                    HorizontalAlignment="Stretch" Height="320">
-                                <Grid>
-                                        <ctrl:ZoomPanImage Source="{Binding CameraLiveImage}" />
-                                        <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="#1C1C22"
-                                                CornerRadius="8" Padding="12,6">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding CameraLiveImage}" Value="{x:Null}">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding StatusText}" Foreground="#8E8E93" FontSize="13" />
-                                        </Border>
-                                </Grid>
-                            </Border>
                         </StackPanel>
                     </Border>
 
@@ -628,7 +606,40 @@
                         </StackPanel>
                     </Border>
 
-                </WrapPanel>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- 右侧：只放图像，尺寸比原来大一倍 -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,2,12,12">
+                <TextBlock Style="{StaticResource iOSTitle}" Text="实时画面" />
+                <Border Style="{StaticResource PreviewCard}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource AppleSectionHeader}" Text="相机画面（滚轮缩放 · 按住中键或右键拖动画面 · 双击回到原始大小）" />
+                        <Border Margin="14,6,14,14" Background="{StaticResource PreviewBgBrush}" CornerRadius="10"
+                                HorizontalAlignment="Stretch" MinWidth="520" Height="640">
+                            <Grid>
+                                <ctrl:ZoomPanImage Source="{Binding CameraLiveImage}" />
+                                <Border HorizontalAlignment="Center" VerticalAlignment="Center" Background="#1C1C22"
+                                        CornerRadius="8" Padding="14,8">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding CameraLiveImage}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding StatusText}" Foreground="#8E8E93" FontSize="15" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <TextBlock Style="{StaticResource AppleSubLabel}" Text="{Binding StatusText}" Margin="14,0,14,10" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>
